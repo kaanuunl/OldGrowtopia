@@ -1,0 +1,26 @@
+const fs=require('node:fs'),path=require('node:path');
+const root=path.resolve(__dirname,'..');
+let s=fs.readFileSync(path.join(root,'.cache/vps-setup/player-detail-2026-10-14/render-player.cjs'),'utf8');
+s=s.replace("{ name: 'player-desktop', route: '/panel/admin/players/Founder', width: 1440, height: 1000 }", "{ name: 'store-desktop', route: '/panel/store', width: 1440, height: 1000 }");
+s=s.replace("{ name: 'player-mobile', route: '/panel/admin/players/Founder', width: 390, height: 844 }", "{ name: 'store-mobile', route: '/panel/store?preview=mobile', width: 390, height: 844 }");
+s=s.replace("{ name: 'player-mobile-chat', route: '/panel/admin/players/Founder?preview=chat#public-messages', width: 390, height: 844 }", "{ name: 'custom-mobile', route: '/market?preview=mobile', width: 390, height: 844 }");
+s=s.replace("document.querySelector('[data-player-details]') && document.getElementById('public-messages')", "document.body.innerText.includes('OldToken') && (location.pathname !== '/market' || document.querySelector('[data-custom-exchange]'))");
+s=s.replace("      await send('Runtime.evaluate',{expression: \"location.hash && document.querySelector(location.hash)?.scrollIntoView({block:'start'})\",returnByValue:true});", `      if (view.name === 'custom-mobile') {
+        await send('Runtime.evaluate',{expression: "(()=>{const e=document.querySelector('[data-custom-exchange]');e.scrollIntoView({block:'start'});scrollBy(0,-140);document.querySelector('[data-custom-exchange] input[name=tokens]').focus()})()",returnByValue:true});
+        await send('Input.dispatchKeyEvent',{type:'keyDown',key:'a',code:'KeyA',modifiers:2,windowsVirtualKeyCode:65});
+        await send('Input.dispatchKeyEvent',{type:'keyUp',key:'a',code:'KeyA',modifiers:2,windowsVirtualKeyCode:65});
+        await send('Input.insertText',{text:'0,37'});
+        await delay(300);
+        const quote=await send('Runtime.evaluate',{expression: "document.querySelector('[data-custom-exchange] [aria-live]').textContent",returnByValue:true});
+        assert(/37 DL/.test(quote.result.value)&&/3,700 WL/.test(quote.result.value),'Custom comma-decimal quote incorrect');
+      }`);
+s=s.replace("chatVisible:(()=>{const r=document.getElementById('public-messages')?.getBoundingClientRect();return !!r&&r.top<innerHeight&&r.bottom>0;})(),", "customPresent:!!document.querySelector('[data-custom-exchange]'),");
+s=s.replace("playerDetailsPresent:!!document.querySelector('[data-player-details]'),", "topupNotice:/Minimum top-up: 5|En az 5 OldToken/.test(document.body.innerText),");
+s=s.replace("chatPresent:/Recent public game messages|Son herkese açık oyun mesajları/.test(document.body.innerText), dataUnavailable:/This data could not be read|Bu veri okunamadı/.test(document.body.innerText),", "fractionalRate:/20[,.]000[,.]000/.test(document.body.innerText),");
+s=s.replace("      if (view.name === 'player-mobile-chat') assert(metrics.chatVisible, 'Chat section must be visible in screenshot');", "      if (view.name === 'custom-mobile') assert(metrics.customPresent, 'Custom exchange missing'); else assert(metrics.topupNotice, 'Top-up minimum missing');");
+s=s.replace("      assert(metrics.playerDetailsPresent && metrics.chatPresent, 'Player detail UI missing'); assert(!metrics.dataUnavailable, 'Live player data unavailable');", "      assert(metrics.fractionalRate, 'Exact currency rate missing');");
+const start=s.indexOf("      if (view.name === 'player-desktop') {");
+const end=s.indexOf('      checks.push',start);
+s=s.slice(0,start)+s.slice(end);
+fs.writeFileSync(path.join(root,'.cache/vps-setup/economy-2026-10-14/render-economy.cjs'),s);
+console.log('Disposable desktop/mobile economy visual checks prepared; no purchase is submitted.');

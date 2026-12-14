@@ -1,0 +1,115 @@
+<template name="RightMenuPanel">
+	<head>
+		<title>RightMenuPanel</title>
+		<link type="text/rcss" href="../rml.rcss" />
+		<link type="text/rcss" href="../BaseStyles.rcss" />
+		<link type="text/rcss" href="RightMenuPanel.rcss" />
+		        <script lang="lua">
+function onPhotoModeClick(element, event, document)
+	if (document:IsClassSet("hide")) then
+		document:SetClass("hide", false);
+	else
+		document:SetClass("hide", true);
+	end
+end
+
+--[[
+  OldGrowtopia: the chat is the same on every device - it LOOKS docked
+  (across the top, newest line at the bottom) but runs FLOATING. Docked, the
+  iOS client loses every other line sent with Done or Enter (the official
+  server too, 2026-11-20: the keyboard's blur reaches the docked chat first
+  and the client clears the line); floating, it keeps them.
+
+  Each client keeps both settings (Console.Docked, Console.TopToBottom) and
+  the row with their buttons is hidden (Console.rcss, NO TAB ROW), so they
+  are set here through those buttons: the lock OFF, the direction ON. Then
+  the window is dressed as the docked one (ogtDressChat): .ogt_docked carries
+  every docked rule (Console.rcss, THE DOCKED LOOK ON THE FLOATING CHAT) and
+  the place is the docked one - 268dp free on each side, 44dp down (the rules
+  move it up into the hidden row's room). The client writes the floating
+  place on the element when it sets the chat up, so the docked one is written
+  back: once the world screen has settled (#ogt_chat_fix's animation ends: the
+  data bindings are up to date), 0.6s after a switch, and on a tap of the
+  menu or chat button (at once and 0.6s later).
+]]
+function ogtDressChat(document)
+	local win = document:GetElementById("chat_window")
+	if win == nil then return end
+	win:SetClass("ogt_docked", true)
+	local place = { left = "268dp", right = "268dp", top = "44dp", width = "auto", ["min-width"] = "0dp", ["max-width"] = "10000dp" }
+	for name, value in pairs(place) do
+		win.style[name] = value
+	end
+	--[[
+	  The pull tab over the inventory's, at the screen's middle. The window is
+	  centred in the world screen's body, and the body is not the screen: the
+	  game's onShowUI (WorldUI.rml) narrows it by GetInsets()[1] and shifts it
+	  by its own left offset - on an iPhone held sideways its middle is 47dp left
+	  of the screen's (measured 2026-11-20). The tab is moved by the difference
+	  (its margins: a centred flex item moves by half of left minus right).
+	]]
+	local tab = document:GetElementById("docked_resize_handle")
+	if tab ~= nil and GetInsets ~= nil then
+		local insets = GetInsets()
+		local shift = ((insets ~= nil and insets[1]) or 0) / 2 - (document.offset_left or 0)
+		tab.style["margin-left"] = (shift > 0 and 2 * shift or 0) .. "px"
+		tab.style["margin-right"] = (shift < 0 and -2 * shift or 0) .. "px"
+	end
+end
+
+function ogtRearmChatFix(document)
+	local timer = document:GetElementById("ogt_chat_fix")
+	if timer == nil then return end
+	local a = timer:IsClassSet("ogt-wait-a")
+	timer:SetClass("ogt-wait-a", not a)
+	timer:SetClass("ogt-wait-b", a)
+end
+
+function ogtFixChat(document)
+	local switched = false
+	for id, on in pairs({ filter_locked = false, filter_direction = true }) do
+		local box = document:GetElementById(id)
+		if box ~= nil and (box:HasAttribute("checked") and true or false) ~= on then
+			if pcall(function() box:Click() end) then switched = true end
+		end
+	end
+	pcall(function() ogtDressChat(document) end)
+	if switched then pcall(function() ogtRearmChatFix(document) end) end
+end
+
+function ogtTapChat(document)
+	ogtFixChat(document)
+	pcall(function() ogtRearmChatFix(document) end)
+end
+        </script>
+	</head>
+	<body>
+		<div id="right_menu_panel">
+			<FeatureEnableFlag flag-id="EnableProfileHUD">
+				<div id="photoButton" class="menu-button photo-button enabled" onclick="onPhotoModeClick(element, event, document); OnEvent(event, 'on-screenshot'); closeActiveAuctionPanel(document);" />
+			</FeatureEnableFlag>
+			<div id="main_buttons">
+				<div id="MENU" class="menu-button menuopen-button" onclick="OnEvent(event, 'on-menu'); ogtTapChat(document)"/>
+				<div id="CHAT" class="menu-button chat-button" onclick="OnEvent(event, 'on-chat'); ogtTapChat(document)" data-model="ConsoleModel">
+					<div class="notification_circle" data-visible="ConsoleModel.NumUnreadMessages > 0">
+						<div class="notification_text">{{ConsoleModel.NumUnreadMessages}}</div>
+					</div>
+				</div>
+				<FeatureEnableFlag flag-id="EnableCommunityButton">
+					<div class="menu-button friend-button" onclick="OnEvent(event, 'on-friend')"/>
+				</FeatureEnableFlag>
+				<FeatureEnableFlag flag-id="EnableStore">
+					<!-- OldGrowtopia: the gems in place of the store button, as in the old game's counter - a tap opens the store (styles: Console.rcss, GEMS IN PLACE OF THE STORE BUTTON). PlayerInfo.gemsCount is already text with separators ("17,626,629", as the profile box shows it): NumWithSeparator read it back as a number and stopped at the first comma - "17". -->
+					<div id="STORE" class="menu-button shop-button gems-button" onclick="OnEvent(event, 'on-shop')" data-model="PlayerInfoModel">
+						<div class="gems-box">
+							<div class="gems-count">{{PlayerInfo.gemsCount}}</div>
+							<div class="gems-icon"/>
+						</div>
+					</div>
+				</FeatureEnableFlag>
+			</div>
+			<!-- OldGrowtopia: the chat's settings on every device (ogtFixChat above) -->
+			<div id="ogt_chat_fix" class="ogt-wait-a" onanimationend="ogtFixChat(document)"/>
+		</div>
+	</body>
+</template>

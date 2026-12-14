@@ -1,0 +1,1444 @@
+@spritesheet checkbox_sprites {
+    src: interface/checkbox.rttex;
+    resolution: 1x;
+    checkbox_off_icon: 0px 0px 32px 32px;
+    checkbox_on_icon: 32px 0px 32px 32px;
+}
+
+.chat_region {
+    position: absolute;
+    right: 110dp;
+    top: 80dp;
+    padding: 0dp;
+    z-index: 10;
+  
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 0dp;
+
+    width: 30vw;
+    height: 180dp;
+
+    min-width: 444dp;
+    max-width: 80vw;
+    min-height: 120dp;
+    max-height: 80vh;
+}
+
+.top-panel {
+
+}
+
+.filter_row {
+	display: flex;
+	flex-direction: row;
+	align-items: flex-start;
+	position: absolute;
+	left: 4dp;
+    width: 100%;
+	top: -41dp;
+}
+
+.filter_controls_wrap {
+	margin-left: auto;
+	display: flex;
+	flex-direction: row;
+	gap: 4dp;
+}
+
+.filter_lock_wrap,
+.filter_direction_wrap {
+	position: relative;
+	width: 42dp;
+	height: 42dp;
+}
+
+#filter_locked {
+	position: absolute;
+	left: 0dp;
+	top: 0dp;
+	width: 42dp;
+	height: 42dp;
+	opacity: 0;
+	sound-on-click: true;
+}
+
+.filter_lock_button {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 32dp;
+	height: 32dp;
+	padding: 4dp;
+
+	opacity: 0.85;
+	border-radius: 6dp 6dp 0dp 0dp;
+	border: 1dp rgb(136,184,203);
+	background-color: rgba(135, 184, 204, 128);
+
+	pointer-events: none;
+}
+
+.filter_lock_icon {
+	display: block;
+	width: 32dp;
+	height: 32dp;
+	decorator: image(interface/large/gui_chat_float_unlocked.rttex);
+
+	pointer-events: none;
+}
+
+#filter_locked:checked + .filter_lock_button {
+	opacity: 1.0;
+}
+
+#filter_locked:checked + .filter_lock_button .filter_lock_icon {
+	decorator: image(interface/large/gui_chat_docked_locked.rttex);
+}
+
+#filter_locked:active + .filter_lock_button {
+	filter: brightness(0.85);
+	transform: scale(0.95);
+}
+
+#filter_direction {
+	position: absolute;
+	left: 0dp;
+	top: 0dp;
+	width: 42dp;
+	height: 42dp;
+	opacity: 0;
+	sound-on-click: true;
+}
+
+.filter_direction_button {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 32dp;
+	height: 32dp;
+	padding: 4dp;
+
+	opacity: 0.85;
+	border-radius: 6dp 6dp 0dp 0dp;
+	border: 1dp rgb(136,184,203);
+	background-color: rgba(135, 184, 204, 128);
+
+	pointer-events: none;
+}
+
+.filter_direction_icon {
+	display: block;
+	width: 32dp;
+	height: 32dp;
+	decorator: image(interface/large/gui_chat_direction_up.rttex);
+
+	pointer-events: none;
+}
+
+#filter_direction:checked + .filter_direction_button {
+	opacity: 1.0;
+}
+
+#filter_direction:checked + .filter_direction_button .filter_direction_icon {
+	decorator: image(interface/large/gui_chat_direction_down.rttex);
+}
+
+#filter_direction:active + .filter_direction_button {
+	filter: brightness(0.85);
+	transform: scale(0.95);
+}
+
+    #filter {
+	    display: flex;
+	    flex-direction: row;
+	    gap: 4dp;
+	    position: relative;
+    }
+
+    #move_handle {
+        min-width: 34dp;
+        min-height: 32dp;
+        max-width: 34dp;
+        max-height: 32dp;
+        align-self: center;
+        position: relative;
+        background-color: rgba(39,125,159,170);
+        top:-3dp;
+        left: 0dp;
+        decorator: image(interface/large/gui_chat_move_handle.rttex);
+    }
+
+    #docked_resize_handle {
+        display: none;
+        width: 68dp;
+        height: 40dp;
+        min-width: 68dp;
+        max-width: 68dp;
+        min-height: 40dp;
+        max-height: 40dp;
+        flex-grow: 0;
+        flex-shrink: 0;
+
+        align-self: center;
+        position: relative;
+        top: -3dp;
+        left: 0dp;
+        decorator: image(interface/handle_big.rttex);
+        transform: rotate(180deg);
+    }
+
+
+.hide #chat_window {
+    display: none;
+}
+
+.full-hide #chat_window {
+    display: none;
+}
+
+#filter input[type="radio"] {
+    display: none; /* Hide default radio circles */
+}
+
+.filter_name {
+    position: relative;
+    padding: 4dp;
+    top: -2dp;
+    font-size: 0.833rem;
+	font-effect: shadow(1dp 1dp #000);
+}
+
+.filter_all_clr {
+	background-color: rgba(135, 184, 204, 128)
+}
+.filter_world_clr {
+	background-color: rgba(254, 186, 70, 128)
+}
+.filter_private_clr {
+	background-color: rgba(75,255,255, 128)
+}
+.filter_system_clr {
+	background-color: rgba(166,166,166, 128)
+}
+.filter_custom_clr {
+	background-color: rgba(210, 154, 212, 128)
+}
+
+.filter_all     { decorator: image(interface/large/gui_chat_all.rttex); }
+.filter_world   { decorator: image(interface/large/gui_chat_world.rttex); }
+.filter_private { decorator: image(interface/large/gui_chat_private.rttex); }
+.filter_system  { decorator: image(interface/large/gui_chat_system.rttex); }
+.filter_custom  { decorator: image(interface/large/gui_chat_custom.rttex); }
+
+#filter label.filter_btn {
+    display: block;
+    opacity: 0.85;
+    sound-on-click: true;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4dp;
+
+    border-radius: 6dp 6dp 0dp 0dp;
+    border: 1dp rgb(136,184,203);
+}
+
+/* The inner icon node: fixed box; the decorator paints the icon */
+#filter .icon {
+    width: 32dp;   /* scale as needed */
+    height: 32dp;
+    display: block;
+}
+
+
+
+/* Radio checked => brighten */
+#filter input[type="radio"]:checked + label {
+    opacity: 1.0;
+}
+
+.debug_bg {
+    background-color: rgba(255, 0, 0, 64);
+}
+
+.chat_settings {
+    background-color: rgba(210, 154, 212, 128);
+    padding: 4dp;
+    border-radius: 6dp 6dp 0dp 0dp;
+    border: 1dp rgb(136,184,203);
+}
+
+.chat_settings:active {
+		filter: brightness(0.85);
+		transform: scale(0.95);
+	}
+
+
+    #chat_image {
+        width: 32dp;
+        height: 32dp;
+        decorator: image(interface/large/chat_settings.rttex);
+        align-self: center;
+        position: relative;
+    }
+
+.crazy_jim_panel {
+    display: flex;
+    flex-direction: row;
+    gap: 4dp;
+    align-items: flex-start;
+    width: 100%;
+}
+
+    #image {
+        min-width: 48dp;
+        width: 48dp;
+        height: 48dp;
+        decorator: image(interface/tutorial/tut_npc.rttex);
+    }
+
+    #text {
+    }
+
+
+.input-panel {
+    decorator: tiled-box( window_border_sprite_tl, window_border_sprite_t, window_border_sprite_tr, window_border_sprite_cl, window_border_sprite_c, window_border_sprite_cr, window_border_sprite_bl, window_border_sprite_b, window_border_sprite_br );
+    image-color: rgba(135, 184, 204, 255);
+    width: 100%;
+    padding: 0dp 10dp 0dp 5dp;
+    display: flex;
+    flex-direction: row;
+}
+
+    #input-content {
+        padding: 0dp;
+        display: flex;
+        flex-direction: row;
+        position: relative;
+        background-color: rgba(39,125,159,170);
+        margin: 5dp 0dp 10dp 0dp;
+    }
+
+    .input-text {
+	    display: block;
+	    vertical-align: middle;
+        border-radius: 7dp;
+        font-weight: bold;
+        line-height: 20dp;
+	    width: 100%;
+	    color: #fff;
+        padding: 6dp 10dp 3dp 10dp;
+        font-size: 0.85rem;
+    }
+
+    #input-text {
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+
+    #input-info {
+        display: block;
+	    vertical-align: middle;
+        text-align: center;
+        line-height: 28dp;
+        background-color: rgba(135, 184, 204, 164);
+        min-width: 80dp;
+        margin-top: 1dp;
+        margin-bottom: 3dp;
+        margin-right: 4dp;
+        font-size: 0.833rem;
+        border-radius: 7dp;
+        top: 2dp;
+        position: relative;
+    }
+
+.message_hint_panel {
+    width: 100%;
+    padding: 0dp;
+    display: block;
+    position: absolute;
+    left: 14dp;
+    top: 10dp;
+    z-index: 20;
+	font-size: 0.833rem;
+	color: rgba(255,255,255,170);
+	pointer-events: none; /* <- click-through */
+}
+
+.preview-panel {
+    border-radius: 4pt;
+    border: 2dp rgba(135, 184, 204, 104);
+    width: 100%;
+    padding: 0dp;
+    display: flex;
+    flex-direction: row;
+    background-color: rgba(39,125,159,224);
+    margin-bottom: 2dp;
+    margin-top: -4dp;
+
+    position: absolute;
+    top: 55dp;
+    left: 3dp;
+    z-index: 20;
+}
+
+    #preview-content {
+        padding: 0dp;
+        position: relative;
+    }
+
+    #preview-text {
+	    display: block;
+	    vertical-align: middle;
+        border-radius: 7dp;
+        font-size: 24dp;
+        font-weight: bold;
+        line-height: 30dp;
+	    width: 100%;
+	    color: #fff;
+        font-size: 0.833rem;
+        padding: 3dp;
+    }
+
+.log-panel {
+    decorator: tiled-box( window_border_sprite_tl, window_border_sprite_t, window_border_sprite_tr, window_border_sprite_cl, window_border_sprite_c, window_border_sprite_cr, window_border_sprite_bl, window_border_sprite_b, window_border_sprite_br );
+    image-color: rgba(135, 184, 204, 255);
+    height: 100%;
+    width: 100%;
+    padding: 5dp 10dp 10dp 5dp;
+    min-height: 1dp;
+}
+
+    #log-content {
+        background-color: rgba(39,125,159,170);
+
+        width: 100%;
+        height: 100%;
+        
+        overflow-y: auto;  /* show vertical scrollbar when needed */
+        font-size: 0.833rem;
+        padding-left: 2dp;
+    }
+
+    #text-line {
+        padding: 2dp 2dp 2dp 2dp;
+        margin-top: -1dp;
+}
+
+.resize_handle {
+    width: 48dp;
+    height: 48dp;
+    decorator: image(interface/large/gui_resize_handle.rttex);
+    padding: 0dp;
+}
+
+/* Bottom-right corner */
+.handle_br {
+    cursor: se-resize;
+}
+
+/* Bottom-left corner */
+.handle_bl {
+    cursor: sw-resize;
+    position: absolute;
+    left: 0dp;
+    bottom: 4dp;
+}
+
+.popup {
+  position: absolute;
+  top: 0dp;
+  left: 68dp;
+  width: 280dp;
+  background-color: rgba(60,137,166, 204);
+  border-radius: 4pt;
+  border: 2dp rgb(136,184,203);
+  padding: 0dp;
+  z-index: 100;
+  font-size: 20dp;
+  font-size: 0.833rem;
+}
+
+.checkbox-group {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: auto;
+    gap:5dp;
+    padding: 10dp;
+}
+.checkbox-group .label {
+    padding-left: 0dp;
+    vertical-align: middle;
+    text-align: left;
+}
+
+
+/* Each row aligns checkbox and label left in a line */
+.checkbox-row {
+  display: flex;
+  align-items: center;   /* vertically centers checkbox + text */
+  gap: 8dp;              /* space between checkbox and label */
+  sound-on-click: true;
+}
+
+.checkbox {
+    height: 16dp;
+    width: 16dp;
+    display: inline-block;
+    padding: 5dp;
+    text-align: center;
+    vertical-align: middle;
+    align-items: center;
+    justify-content: center;
+    sound-on-click: true;
+    decorator: image(checkbox_off_icon);
+    sound-on-click: true;
+}
+    .checkbox:checked {
+        decorator: image(checkbox_on_icon);
+    }
+
+.chat_padding {
+    padding: 0dp 1dp;
+    background-color: rgba(255,255,255, 16);
+}
+
+    .chat_padding.alternate {
+        display: block;
+        background-color: rgba(0, 0, 0, 16);
+    }
+
+.docked_style_chat.chat_region {
+    flex-direction: column;
+    min-height: 100dp;
+}
+
+.docked_style_chat #resize_bl {
+    display: none;
+}
+
+.docked_style_chat #move_handle {
+    display: none;
+}
+
+.docked_style_chat #docked_resize_handle {
+    display: block;
+}
+
+.docked_style_chat .preview-panel {
+    top: auto;
+    bottom: 93dp;
+    z-index: 50;
+}
+
+.docked_style_chat .message_hint_panel {
+    top: auto;
+    bottom: 54dp;
+}
+
+.docked_style_chat .filter_row {
+	padding: 1dp;
+	background-color: rgba(39, 125, 159, 224);
+	border: 1dp rgb(136, 184, 203);
+	border-radius: 6dp 6dp 0dp 0dp;
+    top: -44dp;
+}
+/*
+  NO TAB ROW (OldGrowtopia).
+
+  The row above the chat - the All / World / Private / System / Custom tabs,
+  the direction button and the lock - is gone: the chat stays on All, docked,
+  with the newest line at the bottom - ogtFixChat (RightMenuPanel.rml) switches
+  the last two on through the hidden buttons where a client has them off
+  (Console.Docked, Console.TopToBottom). Docked, the client places the chat
+  44dp down to leave room for that row; it moves up into the room instead.
+*/
+.filter_row,
+.docked_style_chat .filter_row,
+#custom-settings-popup {
+    display: none;
+}
+
+.docked_style_chat.chat_region {
+    margin-top: -40dp;
+}
+
+/*
+  WIDER DOCKED CHAT, NO PHOTO BUTTON (OldGrowtopia).
+
+  Docked, the client centres the chat and writes its place and size on the
+  element itself (RestoreChatWindowPosition: right, top, width, height,
+  min-width, max-width) with 268dp free on each side (the profile box's room:
+  8dp from the left, 250dp wide, 10dp after it - PROFILE BOX UNSEEN pins it to
+  the screen, so the same on every screen); a stylesheet cannot change those (this
+  client has no !important). Its insides can: the box and the typing line run
+  from 224dp past its left edge - 46dp from the screen's - to 174dp past its
+  right, 12dp short of the menu buttons (a negative left margin of 394dp, the
+  whole moved 172dp right). On a phone the safe area moves those
+  buttons in (WorldUI: the body is narrowed by the insets), so the right end
+  comes in by the same amount, inset-right (this client's own keyword for the
+  right safe-area inset) as the right margin of the stretched flex item -
+  the one sum a stylesheet without calc() can write. The left
+  safe area (as wide as the right one on a phone held sideways) is kept by the
+  text, not the box: each line, the typed text and the hint start inset-left
+  further in (0 elsewhere).
+  The pull tab (2dp of left margin) sits where the world select screen's and
+  the inventory's do, at the screen's middle. The "Enter Message Here" hint
+  and the typed-line preview are placed against the client's box (absolute):
+  moved by the same 224dp, else the hint stayed mid-box.
+  The eye at the top right (#photoButton, RightMenuPanel.rml: the photo mode
+  that hides the interface) is gone - the settings' Hide UI does the same;
+  this stylesheet is part of the world screen's document.
+*/
+.docked_style_chat .log-panel,
+.docked_style_chat .input-panel {
+    width: auto;
+    position: relative;
+    left: 172dp;
+    margin-left: -394dp;
+    margin-right: 0dp;
+}
+
+.docked_style_chat .log-panel,
+.docked_style_chat .input-panel {
+    margin-right: inset-right;
+}
+
+.docked_style_chat #text-line,
+.docked_style_chat #input-text {
+    margin-left: inset-left;
+}
+
+.docked_style_chat .crazy_jim_panel {
+    box-sizing: border-box;
+    padding-left: inset-left;
+}
+
+.docked_style_chat #docked_resize_handle {
+    margin-left: 2dp;
+    margin-right: 0dp;
+}
+
+.docked_style_chat .message_hint_panel {
+    left: -208dp;
+    padding-left: inset-left;
+}
+
+.docked_style_chat .preview-panel {
+    left: -219dp;
+    right: -169dp;
+    width: auto;
+    margin-right: 0dp;
+}
+
+.docked_style_chat .preview-panel {
+    margin-right: inset-right;
+}
+
+#photoButton {
+    display: none;
+}
+
+/*
+  PULL TAB LIKE THE INVENTORY'S (OldGrowtopia).
+
+  The tab under the docked chat, the one on the inventory and the one under
+  the world select screen's chat are the same picture (interface/handle_big.rttex,
+  128 x 64 with the tab 89 wide in the middle). The game draws its own at
+  72 x 36 of its scale, which follows the screen's width; this chat's dp
+  follows the smaller of width and height (both against 1024 x 768). On a
+  screen wider than 4:3 the game's tab is so 0.75 x width/height times this
+  chat's dp - 1.63 on a phone held sideways (19.5:9). The client's chat
+  squeezed it into 68 x 40; here it is the game's size on every screen shape
+  (a step per 0.05 of aspect ratio, within 1.5%), hanging under the box's
+  shadow as on the world select screen.
+*/
+.docked_style_chat #docked_resize_handle {
+    width: 72dp;
+    height: 36dp;
+    min-width: 72dp;
+    max-width: 72dp;
+    min-height: 36dp;
+    max-height: 36dp;
+}
+
+@media (min-aspect-ratio: 135/100) {
+    .docked_style_chat #docked_resize_handle {
+        width: 74.2dp;
+        height: 37.1dp;
+        min-width: 74.2dp;
+        max-width: 74.2dp;
+        min-height: 37.1dp;
+        max-height: 37.1dp;
+    }
+}
+@media (min-aspect-ratio: 140/100) {
+    .docked_style_chat #docked_resize_handle {
+        width: 76.9dp;
+        height: 38.5dp;
+        min-width: 76.9dp;
+        max-width: 76.9dp;
+        min-height: 38.5dp;
+        max-height: 38.5dp;
+    }
+}
+@media (min-aspect-ratio: 145/100) {
+    .docked_style_chat #docked_resize_handle {
+        width: 79.6dp;
+        height: 39.8dp;
+        min-width: 79.6dp;
+        max-width: 79.6dp;
+        min-height: 39.8dp;
+        max-height: 39.8dp;
+    }
+}
+@media (min-aspect-ratio: 150/100) {
+    .docked_style_chat #docked_resize_handle {
+        width: 82.3dp;
+        height: 41.2dp;
+        min-width: 82.3dp;
+        max-width: 82.3dp;
+        min-height: 41.2dp;
+        max-height: 41.2dp;
+    }
+}
+@media (min-aspect-ratio: 155/100) {
+    .docked_style_chat #docked_resize_handle {
+        width: 85.0dp;
+        height: 42.5dp;
+        min-width: 85.0dp;
+        max-width: 85.0dp;
+        min-height: 42.5dp;
+        max-height: 42.5dp;
+    }
+}
+@media (min-aspect-ratio: 160/100) {
+    .docked_style_chat #docked_resize_handle {
+        width: 87.8dp;
+        height: 43.9dp;
+        min-width: 87.8dp;
+        max-width: 87.8dp;
+        min-height: 43.9dp;
+        max-height: 43.9dp;
+    }
+}
+@media (min-aspect-ratio: 165/100) {
+    .docked_style_chat #docked_resize_handle {
+        width: 90.4dp;
+        height: 45.2dp;
+        min-width: 90.4dp;
+        max-width: 90.4dp;
+        min-height: 45.2dp;
+        max-height: 45.2dp;
+    }
+}
+@media (min-aspect-ratio: 170/100) {
+    .docked_style_chat #docked_resize_handle {
+        width: 93.1dp;
+        height: 46.6dp;
+        min-width: 93.1dp;
+        max-width: 93.1dp;
+        min-height: 46.6dp;
+        max-height: 46.6dp;
+    }
+}
+@media (min-aspect-ratio: 175/100) {
+    .docked_style_chat #docked_resize_handle {
+        width: 95.8dp;
+        height: 47.9dp;
+        min-width: 95.8dp;
+        max-width: 95.8dp;
+        min-height: 47.9dp;
+        max-height: 47.9dp;
+    }
+}
+@media (min-aspect-ratio: 180/100) {
+    .docked_style_chat #docked_resize_handle {
+        width: 98.5dp;
+        height: 49.3dp;
+        min-width: 98.5dp;
+        max-width: 98.5dp;
+        min-height: 49.3dp;
+        max-height: 49.3dp;
+    }
+}
+@media (min-aspect-ratio: 185/100) {
+    .docked_style_chat #docked_resize_handle {
+        width: 101.2dp;
+        height: 50.6dp;
+        min-width: 101.2dp;
+        max-width: 101.2dp;
+        min-height: 50.6dp;
+        max-height: 50.6dp;
+    }
+}
+@media (min-aspect-ratio: 190/100) {
+    .docked_style_chat #docked_resize_handle {
+        width: 103.9dp;
+        height: 52.0dp;
+        min-width: 103.9dp;
+        max-width: 103.9dp;
+        min-height: 52.0dp;
+        max-height: 52.0dp;
+    }
+}
+@media (min-aspect-ratio: 195/100) {
+    .docked_style_chat #docked_resize_handle {
+        width: 106.6dp;
+        height: 53.3dp;
+        min-width: 106.6dp;
+        max-width: 106.6dp;
+        min-height: 53.3dp;
+        max-height: 53.3dp;
+    }
+}
+@media (min-aspect-ratio: 200/100) {
+    .docked_style_chat #docked_resize_handle {
+        width: 109.3dp;
+        height: 54.7dp;
+        min-width: 109.3dp;
+        max-width: 109.3dp;
+        min-height: 54.7dp;
+        max-height: 54.7dp;
+    }
+}
+@media (min-aspect-ratio: 205/100) {
+    .docked_style_chat #docked_resize_handle {
+        width: 112.0dp;
+        height: 56.0dp;
+        min-width: 112.0dp;
+        max-width: 112.0dp;
+        min-height: 56.0dp;
+        max-height: 56.0dp;
+    }
+}
+@media (min-aspect-ratio: 210/100) {
+    .docked_style_chat #docked_resize_handle {
+        width: 114.8dp;
+        height: 57.4dp;
+        min-width: 114.8dp;
+        max-width: 114.8dp;
+        min-height: 57.4dp;
+        max-height: 57.4dp;
+    }
+}
+@media (min-aspect-ratio: 215/100) {
+    .docked_style_chat #docked_resize_handle {
+        width: 117.4dp;
+        height: 58.7dp;
+        min-width: 117.4dp;
+        max-width: 117.4dp;
+        min-height: 58.7dp;
+        max-height: 58.7dp;
+    }
+}
+@media (min-aspect-ratio: 220/100) {
+    .docked_style_chat #docked_resize_handle {
+        width: 120.2dp;
+        height: 60.1dp;
+        min-width: 120.2dp;
+        max-width: 120.2dp;
+        min-height: 60.1dp;
+        max-height: 60.1dp;
+    }
+}
+@media (min-aspect-ratio: 225/100) {
+    .docked_style_chat #docked_resize_handle {
+        width: 122.8dp;
+        height: 61.4dp;
+        min-width: 122.8dp;
+        max-width: 122.8dp;
+        min-height: 61.4dp;
+        max-height: 61.4dp;
+    }
+}
+@media (min-aspect-ratio: 230/100) {
+    .docked_style_chat #docked_resize_handle {
+        width: 125.5dp;
+        height: 62.8dp;
+        min-width: 125.5dp;
+        max-width: 125.5dp;
+        min-height: 62.8dp;
+        max-height: 62.8dp;
+    }
+}
+@media (min-aspect-ratio: 235/100) {
+    .docked_style_chat #docked_resize_handle {
+        width: 128.2dp;
+        height: 64.1dp;
+        min-width: 128.2dp;
+        max-width: 128.2dp;
+        min-height: 64.1dp;
+        max-height: 64.1dp;
+    }
+}
+@media (min-aspect-ratio: 240/100) {
+    .docked_style_chat #docked_resize_handle {
+        width: 130.9dp;
+        height: 65.5dp;
+        min-width: 130.9dp;
+        max-width: 130.9dp;
+        min-height: 65.5dp;
+        max-height: 65.5dp;
+    }
+}
+@media (min-aspect-ratio: 245/100) {
+    .docked_style_chat #docked_resize_handle {
+        width: 133.7dp;
+        height: 66.8dp;
+        min-width: 133.7dp;
+        max-width: 133.7dp;
+        min-height: 66.8dp;
+        max-height: 66.8dp;
+    }
+}
+@media (min-aspect-ratio: 250/100) {
+    .docked_style_chat #docked_resize_handle {
+        width: 136.3dp;
+        height: 68.2dp;
+        min-width: 136.3dp;
+        max-width: 136.3dp;
+        min-height: 68.2dp;
+        max-height: 68.2dp;
+    }
+}
+@media (min-aspect-ratio: 255/100) {
+    .docked_style_chat #docked_resize_handle {
+        width: 139.0dp;
+        height: 69.5dp;
+        min-width: 139.0dp;
+        max-width: 139.0dp;
+        min-height: 69.5dp;
+        max-height: 69.5dp;
+    }
+}
+
+/*
+  GEMS IN PLACE OF THE STORE BUTTON (OldGrowtopia).
+
+  The profile box is switched off; the gems sit at the right as in the old
+  game's counter: the store button (#STORE, RightMenuPanel.rml - ours,
+  carried by item 11206) shows the count in plain bold white, then the red gem (the 10-gem drop's picture, game/tiles_page1.rttex tile
+  24,1), on no background, against the right edge (the column's) - and still
+  opens the store. A long count grows to the left; the menu column is drawn
+  over the chat (#right_panel above its z-index of 10) so it stays in sight.
+*/
+@spritesheet ogt_gem_sprites {
+    src: game/tiles_page1.rttex;
+    resolution: 1x;
+    ogt_red_gem: 768px 32px 32px 32px;
+}
+
+#right_panel {
+    z-index: 11;
+}
+
+#STORE.gems-button {
+    decorator: none;
+    width: 76dp;
+    height: 40dp;
+    position: relative;
+}
+
+/*
+  The box is far wider than the button and lays the count out from its right
+  edge: with the button's own 76dp a count like 17,626,444 was squeezed into
+  what was left beside the gem and only "17" was seen. The empty part of the
+  box lets touches through to the chat; the count and the gem take them (and
+  open the store through #STORE).
+*/
+#STORE.gems-button .gems-box {
+    position: absolute;
+    right: 6dp;
+    top: 0dp;
+    width: 300dp;
+    height: 40dp;
+    display: flex;
+    flex-direction: row;
+    justify-content: flex-end;
+    align-items: center;
+    pointer-events: none;
+}
+
+#STORE.gems-button .gems-count {
+    color: #ffffff;
+    font-size: 24dp;
+    line-height: 28dp;
+    font-weight: bold;
+    white-space: nowrap;
+    flex-shrink: 0;
+    margin-right: 4dp;
+    pointer-events: auto;
+}
+
+#STORE.gems-button .gems-icon {
+    width: 22dp;
+    height: 22dp;
+    flex-shrink: 0;
+    decorator: image(ogt_red_gem contain);
+    pointer-events: auto;
+}
+
+/*
+  PROFILE BOX UNSEEN (OldGrowtopia).
+
+  The profile box at the top left (#top_panel, WorldUI.rml: avatar, name,
+  gems, the + button) is switched on (EnableProfileHUD) as in the official
+  game, but never seen: the gems are at the right. Pinned to the screen
+  (fixed: the same room for the chat on every screen, a phone's inset aside),
+  hidden, and no touch reaches it.
+*/
+#top_panel {
+    position: fixed;
+    left: 8dp;
+    top: 10dp;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+/*
+  THE CHAT'S SETTLE TIMER (OldGrowtopia).
+
+  #ogt_chat_fix (RightMenuPanel.rml) runs ogtFixChat when its animation ends,
+  0.6s after the world screen is built.
+*/
+#ogt_chat_fix {
+    position: absolute;
+    width: 0dp;
+    height: 0dp;
+}
+
+#ogt_chat_fix.ogt-wait-a {
+    animation: 0.6s ogt-wait-a;
+}
+
+@keyframes ogt-wait-a {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+/* The same wait again, re-armed by switching between the two classes (ogtRearmChatFix) */
+#ogt_chat_fix.ogt-wait-b {
+    animation: 0.6s ogt-wait-b;
+}
+
+@keyframes ogt-wait-b {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+/*
+  THE DOCKED LOOK ON THE FLOATING CHAT (OldGrowtopia, 2026-11-20).
+
+  Docked, the iOS client loses every other line sent with Done or Enter (the
+  official server too): the keyboard's blur reaches the docked chat first and
+  the client clears the line. Floating, it keeps them. So the chat runs
+  floating (ogtFixChat, RightMenuPanel.rml: the lock off) and wears the docked
+  look: ogtDressChat puts .ogt_docked on #chat_window and the docked place on
+  it; .ogt_docked carries every docked rule above (generated, one for each
+  .docked_style_chat selector, same order and @media) - not docked_style_chat
+  itself, which the client's data binding (ConsoleModel.IsDocked) clears.
+*/
+.ogt_docked.chat_region {
+    flex-direction: column;
+    min-height: 100dp;
+}
+
+.ogt_docked #resize_bl {
+    display: none;
+}
+
+.ogt_docked #move_handle {
+    display: none;
+}
+
+.ogt_docked #docked_resize_handle {
+    display: block;
+}
+
+.ogt_docked .preview-panel {
+    top: auto;
+    bottom: 93dp;
+    z-index: 50;
+}
+
+.ogt_docked .message_hint_panel {
+    top: auto;
+    bottom: 54dp;
+}
+
+.ogt_docked .filter_row {
+    padding: 1dp;
+    background-color: rgba(39, 125, 159, 224);
+    border: 1dp rgb(136, 184, 203);
+    border-radius: 6dp 6dp 0dp 0dp;
+    top: -44dp;
+}
+
+.ogt_docked .filter_row {
+    display: none;
+}
+
+.ogt_docked.chat_region {
+    margin-top: -40dp;
+}
+
+.ogt_docked .log-panel,
+.ogt_docked .input-panel {
+    width: auto;
+    position: relative;
+    left: 172dp;
+    margin-left: -394dp;
+    margin-right: 0dp;
+}
+
+.ogt_docked .log-panel,
+.ogt_docked .input-panel {
+    margin-right: inset-right;
+}
+
+.ogt_docked #text-line,
+.ogt_docked #input-text {
+    margin-left: inset-left;
+}
+
+.ogt_docked .crazy_jim_panel {
+    box-sizing: border-box;
+    padding-left: inset-left;
+}
+
+.ogt_docked #docked_resize_handle {
+    margin-left: 2dp;
+    margin-right: 0dp;
+}
+
+.ogt_docked .message_hint_panel {
+    left: -208dp;
+    padding-left: inset-left;
+}
+
+.ogt_docked .preview-panel {
+    left: -219dp;
+    right: -169dp;
+    width: auto;
+    margin-right: 0dp;
+}
+
+.ogt_docked .preview-panel {
+    margin-right: inset-right;
+}
+
+.ogt_docked #docked_resize_handle {
+    width: 72dp;
+    height: 36dp;
+    min-width: 72dp;
+    max-width: 72dp;
+    min-height: 36dp;
+    max-height: 36dp;
+}
+
+@media (min-aspect-ratio: 135/100) {
+    .ogt_docked #docked_resize_handle {
+        width: 74.2dp;
+        height: 37.1dp;
+        min-width: 74.2dp;
+        max-width: 74.2dp;
+        min-height: 37.1dp;
+        max-height: 37.1dp;
+    }
+}
+
+@media (min-aspect-ratio: 140/100) {
+    .ogt_docked #docked_resize_handle {
+        width: 76.9dp;
+        height: 38.5dp;
+        min-width: 76.9dp;
+        max-width: 76.9dp;
+        min-height: 38.5dp;
+        max-height: 38.5dp;
+    }
+}
+
+@media (min-aspect-ratio: 145/100) {
+    .ogt_docked #docked_resize_handle {
+        width: 79.6dp;
+        height: 39.8dp;
+        min-width: 79.6dp;
+        max-width: 79.6dp;
+        min-height: 39.8dp;
+        max-height: 39.8dp;
+    }
+}
+
+@media (min-aspect-ratio: 150/100) {
+    .ogt_docked #docked_resize_handle {
+        width: 82.3dp;
+        height: 41.2dp;
+        min-width: 82.3dp;
+        max-width: 82.3dp;
+        min-height: 41.2dp;
+        max-height: 41.2dp;
+    }
+}
+
+@media (min-aspect-ratio: 155/100) {
+    .ogt_docked #docked_resize_handle {
+        width: 85.0dp;
+        height: 42.5dp;
+        min-width: 85.0dp;
+        max-width: 85.0dp;
+        min-height: 42.5dp;
+        max-height: 42.5dp;
+    }
+}
+
+@media (min-aspect-ratio: 160/100) {
+    .ogt_docked #docked_resize_handle {
+        width: 87.8dp;
+        height: 43.9dp;
+        min-width: 87.8dp;
+        max-width: 87.8dp;
+        min-height: 43.9dp;
+        max-height: 43.9dp;
+    }
+}
+
+@media (min-aspect-ratio: 165/100) {
+    .ogt_docked #docked_resize_handle {
+        width: 90.4dp;
+        height: 45.2dp;
+        min-width: 90.4dp;
+        max-width: 90.4dp;
+        min-height: 45.2dp;
+        max-height: 45.2dp;
+    }
+}
+
+@media (min-aspect-ratio: 170/100) {
+    .ogt_docked #docked_resize_handle {
+        width: 93.1dp;
+        height: 46.6dp;
+        min-width: 93.1dp;
+        max-width: 93.1dp;
+        min-height: 46.6dp;
+        max-height: 46.6dp;
+    }
+}
+
+@media (min-aspect-ratio: 175/100) {
+    .ogt_docked #docked_resize_handle {
+        width: 95.8dp;
+        height: 47.9dp;
+        min-width: 95.8dp;
+        max-width: 95.8dp;
+        min-height: 47.9dp;
+        max-height: 47.9dp;
+    }
+}
+
+@media (min-aspect-ratio: 180/100) {
+    .ogt_docked #docked_resize_handle {
+        width: 98.5dp;
+        height: 49.3dp;
+        min-width: 98.5dp;
+        max-width: 98.5dp;
+        min-height: 49.3dp;
+        max-height: 49.3dp;
+    }
+}
+
+@media (min-aspect-ratio: 185/100) {
+    .ogt_docked #docked_resize_handle {
+        width: 101.2dp;
+        height: 50.6dp;
+        min-width: 101.2dp;
+        max-width: 101.2dp;
+        min-height: 50.6dp;
+        max-height: 50.6dp;
+    }
+}
+
+@media (min-aspect-ratio: 190/100) {
+    .ogt_docked #docked_resize_handle {
+        width: 103.9dp;
+        height: 52.0dp;
+        min-width: 103.9dp;
+        max-width: 103.9dp;
+        min-height: 52.0dp;
+        max-height: 52.0dp;
+    }
+}
+
+@media (min-aspect-ratio: 195/100) {
+    .ogt_docked #docked_resize_handle {
+        width: 106.6dp;
+        height: 53.3dp;
+        min-width: 106.6dp;
+        max-width: 106.6dp;
+        min-height: 53.3dp;
+        max-height: 53.3dp;
+    }
+}
+
+@media (min-aspect-ratio: 200/100) {
+    .ogt_docked #docked_resize_handle {
+        width: 109.3dp;
+        height: 54.7dp;
+        min-width: 109.3dp;
+        max-width: 109.3dp;
+        min-height: 54.7dp;
+        max-height: 54.7dp;
+    }
+}
+
+@media (min-aspect-ratio: 205/100) {
+    .ogt_docked #docked_resize_handle {
+        width: 112.0dp;
+        height: 56.0dp;
+        min-width: 112.0dp;
+        max-width: 112.0dp;
+        min-height: 56.0dp;
+        max-height: 56.0dp;
+    }
+}
+
+@media (min-aspect-ratio: 210/100) {
+    .ogt_docked #docked_resize_handle {
+        width: 114.8dp;
+        height: 57.4dp;
+        min-width: 114.8dp;
+        max-width: 114.8dp;
+        min-height: 57.4dp;
+        max-height: 57.4dp;
+    }
+}
+
+@media (min-aspect-ratio: 215/100) {
+    .ogt_docked #docked_resize_handle {
+        width: 117.4dp;
+        height: 58.7dp;
+        min-width: 117.4dp;
+        max-width: 117.4dp;
+        min-height: 58.7dp;
+        max-height: 58.7dp;
+    }
+}
+
+@media (min-aspect-ratio: 220/100) {
+    .ogt_docked #docked_resize_handle {
+        width: 120.2dp;
+        height: 60.1dp;
+        min-width: 120.2dp;
+        max-width: 120.2dp;
+        min-height: 60.1dp;
+        max-height: 60.1dp;
+    }
+}
+
+@media (min-aspect-ratio: 225/100) {
+    .ogt_docked #docked_resize_handle {
+        width: 122.8dp;
+        height: 61.4dp;
+        min-width: 122.8dp;
+        max-width: 122.8dp;
+        min-height: 61.4dp;
+        max-height: 61.4dp;
+    }
+}
+
+@media (min-aspect-ratio: 230/100) {
+    .ogt_docked #docked_resize_handle {
+        width: 125.5dp;
+        height: 62.8dp;
+        min-width: 125.5dp;
+        max-width: 125.5dp;
+        min-height: 62.8dp;
+        max-height: 62.8dp;
+    }
+}
+
+@media (min-aspect-ratio: 235/100) {
+    .ogt_docked #docked_resize_handle {
+        width: 128.2dp;
+        height: 64.1dp;
+        min-width: 128.2dp;
+        max-width: 128.2dp;
+        min-height: 64.1dp;
+        max-height: 64.1dp;
+    }
+}
+
+@media (min-aspect-ratio: 240/100) {
+    .ogt_docked #docked_resize_handle {
+        width: 130.9dp;
+        height: 65.5dp;
+        min-width: 130.9dp;
+        max-width: 130.9dp;
+        min-height: 65.5dp;
+        max-height: 65.5dp;
+    }
+}
+
+@media (min-aspect-ratio: 245/100) {
+    .ogt_docked #docked_resize_handle {
+        width: 133.7dp;
+        height: 66.8dp;
+        min-width: 133.7dp;
+        max-width: 133.7dp;
+        min-height: 66.8dp;
+        max-height: 66.8dp;
+    }
+}
+
+@media (min-aspect-ratio: 250/100) {
+    .ogt_docked #docked_resize_handle {
+        width: 136.3dp;
+        height: 68.2dp;
+        min-width: 136.3dp;
+        max-width: 136.3dp;
+        min-height: 68.2dp;
+        max-height: 68.2dp;
+    }
+}
+
+@media (min-aspect-ratio: 255/100) {
+    .ogt_docked #docked_resize_handle {
+        width: 139.0dp;
+        height: 69.5dp;
+        min-width: 139.0dp;
+        max-width: 139.0dp;
+        min-height: 69.5dp;
+        max-height: 69.5dp;
+    }
+}
+
+/*
+  THE FLOATING CHAT'S OWN PLACE (OldGrowtopia, 2026-11-20).
+
+  The box keeps the docked place (ogtDressChat, RightMenuPanel.rml: 268dp
+  in from both edges of the world screen's body). The body is narrower than
+  the screen on a phone (the game's onShowUI cuts GetInsets()[1] off it), so
+  its middle is not the screen's: ogtDressChat moves the pull tab by the
+  difference through its side margins, over the inventory's tab at the
+  screen's middle (0 here: the script writes them).
+
+  The "Enter Message Here" hint follows the typing box: in the flow right
+  under it (no height of its own) and moved up into it by half the box
+  (44dp) and half its own line (24dp). The docked rule measured it from the
+  window's bottom, under the pull tab, whose height follows the screen's
+  shape: on a phone it sat on the box's lower edge.
+*/
+.ogt_docked #docked_resize_handle {
+    margin-left: 0dp;
+    margin-right: 0dp;
+}
+
+.ogt_docked .message_hint_panel {
+    position: relative;
+    top: -34dp;
+    bottom: auto;
+    height: 0dp;
+}

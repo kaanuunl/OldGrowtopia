@@ -1,0 +1,244 @@
+# Live stack on the Ubuntu 24.04 VPS. Run it only through docker/vps.sh (`ogt`),
+# which sets RELEASE and the project name (oldgrowtopia).
+#
+# Same Dockerfiles as the Mac test stack. Settings and secrets stay outside the
+# releases in /opt/oldgrowtopia/shared (mode 600):
+#   prod.env               copy of the live .env.local; `environment` below
+#                          overrides its Windows paths and hosts
+#   mariadb.env            MariaDB root password and the application account
+#   cloudflare-tunnel.env  TUNNEL_TOKEN of the named tunnel (oldgrowtopia.com)
+#   certs/                 discovery ca.crt, leaf.crt/leaf.key, CRL (no CA key)
+#   geo/                   GeoIP data (current.json + .bin; `ogt geoip-update` monthly)
+# Backups (/opt/oldgrowtopia/backups) and the monitor's logs (/opt/oldgrowtopia/applogs)
+# are written on the host by docker/ogt-backup.py and docker/ogt-monitor.py.
+# Only the proxy (TCP 80/443) and the game server (UDP 17091) publish ports;
+# the site is reached through the Cloudflare tunnel, MariaDB stays internal.
+#
+# Container shields: no Linux capabilities (only NET_BIND_SERVICE for the proxy),
+# no privilege escalation, memory/process limits, read-only filesystems where
+# nothing is written, and an application database account without DROP/TRIGGER
+# (docker/mariadb-app-grants.sh, applied by `ogt switch` before the apps connect).
+
+# Applied to every container that runs our code or the tunnel.
+x-hardened: &hardened
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  ulimits:
+    nofile: {soft: 65536, hard: 65536}
+
+x-app: &app
+  # required: false lets `ogt prepare` build before the secrets exist; `ogt switch` checks them.
+  env_file: [{path: /opt/oldgrowtopia/shared/prod.env, required: false}]
+  restart: unless-stopped
+
+x-allow: &allow '^/(growtopia/server_data\.php|api/config/(surge|shadowrocket|quantumult|loon|hosts))/?$$'
+
+services:
+  mariadb:
+    image: mariadb:11.4
+    restart: unless-stopped
+    env_file: [{path: /opt/oldgrowtopia/shared/mariadb.env, required: false}]
+    # The game loop waits on every commit: with direct (O_DIRECT, fsync'd) redo
+    # writes one cost ~1 ms on this disk, buffered ones ~0.07 ms. A VM crash can
+    # lose up to the last second of commits; the game itself autosaves every 5 s.
+    command:
+      - --innodb-flush-log-at-trx-commit=2
+      - --innodb-log-file-buffering=ON
+      - --innodb-buffer-pool-size=1G
+      - --skip-name-resolve
+      - --max-connections=300
+    volumes: ["mariadb:/var/lib/mysql"]
+    networks: [back]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 2g
+    # Under CPU contention the game loop and its database go first; the OOM killer picks them last.
+    cpu_shares: 1536
+    oom_score_adj: -500
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+  server:
+    <<: [*app, *hardened]
+    image: oldgrowtopia-server:${RELEASE:?Use docker/vps.sh}
+    build:
+      context: ..
+      dockerfile: docker/server.Dockerfile
+    environment:
+      GAME_DB_HOST: mariadb
+      GAME_DB_PORT: "3306"
+    depends_on:
+      mariadb: {condition: service_healthy}
+    volumes: ["../game-overrides:/srv/game-overrides:ro"]
+    ports: ["17091:17091/udp"]
+    networks: [back, edge]
+    mem_limit: 1g
+    pids_limit: 256
+    cpu_shares: 2048
+    oom_score_adj: -500
+    stop_grace_period: 40s
+
+  site:
+    <<: [*app, *hardened]
+    image: oldgrowtopia-site:${RELEASE:?Use docker/vps.sh}
+    build:
+      context: ..
+      dockerfile: docker/site.Dockerfile
+      args:
+        SITE_URL: https://oldgrowtopia.com
+    environment:
+      DATABASE_URL: file:/data/site.db
+      GAME_DB_HOST: mariadb
+      GAME_DB_PORT: "3306"
+      NEXT_DIST_DIR: .next
+      DISCOVERY_CA_CERT: /certs/ca.crt
+      GEO_DIR: /geo
+      HOST_NET_DEV: /host/net/dev
+      GAME_DEBUG: "0"
+    depends_on:
+      mariadb: {condition: service_healthy}
+    volumes:
+      - sitedata:/data
+      - sitecache:/app/.cache
+      - ../game-overrides:/app/game-overrides:ro
+      - /opt/oldgrowtopia/shared/certs/ca.crt:/certs/ca.crt:ro
+      - /opt/oldgrowtopia/shared/geo:/geo:ro
+      # The OldGrowtopia Android app (api/download/android); kept out of the image.
+      - /opt/oldgrowtopia/shared/downloads:/downloads:ro
+      # Founder panel: backups read-only (only requests/ is writable), the monitor's
+      # daily logs, and the host's network counters for the system card.
+      - /opt/oldgrowtopia/backups:/app/data/backups:ro
+      - /opt/oldgrowtopia/backups/requests:/app/data/backups/requests
+      - /opt/oldgrowtopia/applogs:/app/logs:ro
+      - /proc/1/net/dev:/host/net/dev:ro
+    mem_limit: 2g
+    pids_limit: 1024
+    # edge: the asset CDN upstream, SMTP and the chat assistant need outbound access
+    networks: [back, edge]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/ping').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      # Each check starts a Node process: frequent only while starting, then every 30 s.
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5m
+      start_interval: 2s
+
+  # Game discovery only (same filter as the Windows PM2 `proxy` app).
+  proxy:
+    <<: [*app, *hardened]
+    image: oldgrowtopia-site:${RELEASE:?Use docker/vps.sh}
+    entrypoint: ["node", "proxy/tls.mjs"]
+    cap_add: [NET_BIND_SERVICE]
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 256m
+    pids_limit: 128
+    cpu_shares: 512
+    environment:
+      NEXT_DIST_DIR: .next
+      TLS_TARGET_HOST: site
+      TLS_TARGET_PORT: "3000"
+      TLS_CERT: /certs/leaf.crt
+      TLS_KEY: /certs/leaf.key
+      TLS_CA: ""
+      TLS_CRL: /certs/oldgrowtopia-hosts-ca.crl
+      TLS_ALLOW: *allow
+      HTTP_PORTS: "80"
+      HTTP_ALLOW: *allow
+      GAME_DEBUG: "0"
+    volumes: ["/opt/oldgrowtopia/shared/certs:/certs:ro"]
+    depends_on:
+      site: {condition: service_healthy}
+    ports: ["80:80", "443:443"]
+    networks: [edge]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1/growtopia/server_data.php').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 2m
+      start_interval: 2s
+
+  # The Discord bot (discord-bot/bot.mjs). It needs DISCORD_BOT_TOKEN,
+  # DISCORD_GUILD_ID and BOT_API_SECRET in prod.env; without them it idles (never exits, so
+  # `up --wait` passes). It reaches the site's bot API on the edge network and Discord outside.
+  discord:
+    <<: [*app, *hardened]
+    image: oldgrowtopia-site:${RELEASE:?Use docker/vps.sh}
+    entrypoint: ["node", "discord-bot/bot.mjs"]
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 384m
+    pids_limit: 128
+    cpu_shares: 256
+    environment:
+      SITE_API_URL: http://site:3000
+      PUBLIC_SITE_URL: https://oldgrowtopia.com
+      BOT_STATE_DIR: /data
+      # Voice moderation's speech-to-text (VOICE_MOD=off in prod.env turns it off)
+      VOICE_STT_URL: http://whisper:8080
+    volumes: ["botdata:/data"]
+    depends_on:
+      site: {condition: service_healthy}
+      whisper: {condition: service_started}
+    networks: [edge, voice]
+
+  # Speech-to-text for the bot's voice moderation (docker/whisper.Dockerfile). Built once by
+  # `ogt prepare` under a fixed tag (vps.sh whisper_image), not per release. No internet:
+  # only the bot reaches it, nothing is stored. Few CPU shares: the game comes first.
+  whisper:
+    <<: *hardened
+    image: ${WHISPER_IMAGE:-oldgrowtopia-whisper:v1.8.2-base-q5_1}
+    pull_policy: never
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 768m
+    pids_limit: 64
+    cpu_shares: 128
+    cpus: 2
+    networks: [voice]
+
+  # The tunnel's dashboard route is http://localhost:3000; tunnel-gw forwards it to the site.
+  tunnel-gw:
+    <<: *hardened
+    image: oldgrowtopia-site:${RELEASE:?Use docker/vps.sh}
+    restart: unless-stopped
+    entrypoint: ["node", "/gw/tunnel-gw.mjs"]
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 128m
+    pids_limit: 64
+    volumes: ["./tunnel-gw.mjs:/gw/tunnel-gw.mjs:ro"]
+    networks: [edge]
+
+  tunnel:
+    <<: *hardened
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    mem_limit: 256m
+    pids_limit: 128
+    command: ["tunnel", "--no-autoupdate", "run"]
+    env_file: [{path: /opt/oldgrowtopia/shared/cloudflare-tunnel.env, required: false}]
+    network_mode: "service:tunnel-gw"
+    depends_on:
+      tunnel-gw: {condition: service_started}
+      site: {condition: service_healthy}
+
+volumes:
+  mariadb:
+  sitedata:
+  sitecache:
+  botdata:
+
+networks:
+  back:
+    internal: true
+  edge: {}
+  # The bot <-> speech-to-text, nothing else (no way out)
+  voice:
+    internal: true

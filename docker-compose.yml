@@ -1,0 +1,123 @@
+# Docker stack - the Linux (x86_64) equivalent of the production VDS.
+#
+#   docker compose up -d --build            # mariadb + server (C++ game server) + site
+#   docker compose run --rm tests           # the whole test suite
+#   docker compose down -v                  # delete everything (data included)
+#
+# Values come from docker/test.env; the production .env never enters an image.
+# Live on the domain: sh docker/domain-up.sh (docker-compose.lan.yml + docker-compose.domain.yml).
+x-common: &common
+  platform: linux/amd64
+  env_file: docker/test.env
+  restart: unless-stopped
+
+services:
+  mariadb:
+    <<: *common
+    image: mariadb:11.4
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?set MARIADB_ROOT_PASSWORD (same value as GAME_DB_PASSWORD in docker/test.env)}
+      MARIADB_DATABASE: oldgrowtopia
+    volumes:
+      - mariadb:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+
+  server:
+    <<: *common
+    build:
+      context: .
+      dockerfile: docker/server.Dockerfile
+    image: oldgrowtopia-server
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    volumes:
+      # Our CDN replacements: the server writes their hashes into items.dat
+      - ./game-overrides:/srv/game-overrides:ro
+    ports:
+      - "17091:17091/udp"
+    stop_grace_period: 40s
+
+  site:
+    <<: *common
+    build:
+      context: .
+      dockerfile: docker/site.Dockerfile
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    volumes:
+      - sitedata:/data
+      # Our CDN replacements (OldGrowtopia title, start screen, gazette banner)
+      - ./game-overrides:/app/game-overrides:ro
+    ports:
+      - "3111:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/ping').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+  # TypeScript dev game server (local development, SQLite). Production runs the
+  # C++ server; this service is the target of test:ltoken and test:ping.
+  dev-game:
+    <<: *common
+    image: oldgrowtopia-site
+    depends_on:
+      site:
+        condition: service_healthy
+    volumes:
+      - sitedata:/data
+    entrypoint: []
+    command: ["npx", "tsx", "game/server.ts"]
+
+  tests:
+    <<: *common
+    # Reuses the site image (same node_modules, same build)
+    image: oldgrowtopia-site
+    restart: "no"
+    profiles: ["test"]
+    depends_on:
+      site:
+        condition: service_healthy
+      server:
+        condition: service_started
+      dev-game:
+        condition: service_started
+    environment:
+      # ltoken/ping check the TS server's one-step login;
+      # the C++ server's two-step login is covered by test:server.
+      GAME_HOST: dev-game
+      GAME_SERVER: cpp
+    volumes:
+      - sitedata:/data
+      # Test scripts stay current without rebuilding the image
+      - ./scripts:/app/scripts:ro
+      - ./package.json:/app/package.json:ro
+      - ./docker/run-tests.sh:/app/docker/run-tests.sh:ro
+    entrypoint: ["sh", "docker/run-tests.sh"]
+
+  # Screenshots and browser error scan (desktop + phone).
+  #   SESSION_COOKIE=$(docker compose exec -T site npx tsx scripts/print-session-cookie.ts) \
+  #     docker compose --profile shots run --rm -e SESSION_COOKIE shots
+  shots:
+    image: mcr.microsoft.com/playwright:v1.55.0-noble
+    platform: linux/amd64
+    profiles: ["shots"]
+    working_dir: /work
+    volumes:
+      - ./docker/shots:/work
+      - ./docker/shots/out:/out
+    environment:
+      BASE: http://site:3000
+    entrypoint: ["sh", "-c", "[ -d node_modules/playwright ] || npm i --no-save --no-audit --no-fund playwright@1.55.0 >/dev/null; node shoot.mjs"]
+
+volumes:
+  mariadb:
+  sitedata:
+  gtopiadata:
+    name: ${GTOPIA_VOLUME:-oldgrowtopia_gtopiadata}

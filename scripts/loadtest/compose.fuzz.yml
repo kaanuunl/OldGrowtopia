@@ -1,0 +1,13 @@
+# Mac test stack only: the game server's sanitizer build (scripts/loadtest/fuzz.Dockerfile) for fuzzing.
+#   docker compose --env-file .local/mac.env -p oldgrowtopia-mac -f docker/compose.mac.yml -f scripts/loadtest/compose.fuzz.yml up -d --force-recreate server
+services:
+  server:
+    image: ogt-server-asan
+    build: !reset null
+    restart: "no"
+    environment:
+      GAME_MAX_PLAYERS: "1000"
+      GAME_MAX_CONNECTIONS_PER_IP: "5000"
+      # @note a small quarantine: the sanitizer under x86 emulation otherwise grows until Docker's VM runs out of memory
+      ASAN_OPTIONS: "quarantine_size_mb=64:malloc_context_size=12:detect_leaks=0:abort_on_error=0"
+    mem_limit: 3g

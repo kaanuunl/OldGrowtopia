@@ -1,0 +1,85 @@
+node_modules
+.next
+.next-build
+out
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+.env
+.env.local
+.DS_Store
+next-env.d.ts
+
+# Oyun varliklari (Ubisoft'a aittir, depoda dagitilmaz)
+data/items.dat
+data/cache/
+
+# TLS sertifikalari - asla surume girmez
+certs/*.key
+certs/*.crt
+certs/*.pem
+
+# Oyun varlik onbellegi (Growtopia CDN aynasi)
+.cache/
+.tools/
+
+# Secrets
+docker/*.env
+docker/*.secret
+certs/*.key
+
+# Local configuration and copied VPS runtime data (never publish)
+.env.*
+!.env.example
+**/*.env
+**/*.secret
+**/*credentials*.json
+.local/
+data/backups/
+data/mariadb/
+data/geo/
+logs/
+**/*.db-*
+**/*.sqlite*
+**/*.sql
+**/*.bak
+**/*.exe
+**/*.dll
+**/*.out
+**/*.o
+**/*.gch
+**/*.tsbuildinfo
+server/build/
+server/mysql_login.txt
+certs/
+# Live TLS key pair copied from the VPS (the C++ 443 listener is disabled anyway)
+server/resources/ctx/
+**/*.key
+**/*.pem
+**/*.p12
+**/*.pfx
+
+# Local AI tool state
+.agents/
+.claude/
+# Regenerable environments inside the work folder (recreate with pip/npm)
+OldGrowtopia-dosyalari/**/venv/
+OldGrowtopia-dosyalari/**/.venv/
+**/__pycache__/
+# Secrets and player data inside the work folder's backups stay on disk only:
+# signing keys, database logins and database dumps (player records)
+**/*.jks
+**/*keystore*password*
+**/mysql_login.txt
+**/*.sql.gz
+**/*.dump
+
+# macOS Finder/iCloud duplicates of generated item icons ("123 2.png")
+public/items/id/* [0-9].png
+
+# Private material that must never be published
+OldGrowtopia-dosyalari/
+docs-private/
+skills-lock.json
+.vscode/

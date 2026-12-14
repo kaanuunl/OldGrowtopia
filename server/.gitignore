@@ -1,0 +1,12 @@
+# Makefile
+build/
+
+# lingering files
+main.out
+main.exe
+items.dat
+server_data.php
+mysql_login.txt
+
+# VSC user settings
+.vscode/settings.json

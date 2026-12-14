@@ -1,0 +1,11 @@
+import { chromium } from "playwright";
+const BASE = "http://site:3000";
+const [name, value] = process.env.SESSION_COOKIE.split(/=(.*)/s);
+const b = await chromium.launch();
+const ctx = await b.newContext();
+await ctx.addCookies([{ name, value, url: BASE }]);
+const p = await ctx.newPage();
+p.on("response", (r) => r.status() >= 400 && console.log(r.status(), r.url()));
+await p.goto(BASE + (process.env.PAGE ?? "/panel/yonetim"), { waitUntil: "load" });
+await p.waitForTimeout(1500);
+await b.close();

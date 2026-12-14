@@ -1,0 +1,127 @@
+# Standalone Mac test stack. Do not merge with the VPS Compose files.
+x-app: &app
+  platform: linux/amd64
+  env_file: ../.local/mac.env
+  restart: unless-stopped
+  networks: [local]
+  # Isolated test stack: production builds honour MAIL_DEV_LOG (OTP codes in logs) only with this.
+  environment: &app-env
+    TEST_ISOLATED: "true"
+
+# Same container shields as docker/compose.prod.yml, so the tests catch what they break.
+x-hardened: &hardened
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+
+services:
+  mariadb:
+    image: mariadb:11.4
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MAC_DB_ROOT_PASSWORD:?Use docker/mac-local.sh}
+      MARIADB_DATABASE: oldgrowtopia_test
+      MARIADB_USER: mac_test
+      MARIADB_PASSWORD: ${MAC_DB_PASSWORD:?Use docker/mac-local.sh}
+      # The fault-injection test in test:server creates a trigger; production has no TRIGGER.
+      MARIADB_APP_EXTRA_PRIVILEGES: ", TRIGGER"
+    # Same server settings and account rights as production.
+    command:
+      - --innodb-flush-log-at-trx-commit=2
+      - --innodb-log-file-buffering=ON
+      - --innodb-buffer-pool-size=1G
+      - --skip-name-resolve
+      - --max-connections=300
+    volumes: ["mariadb:/var/lib/mysql"]
+    networks: [local]
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+
+  server:
+    <<: [*app, *hardened]
+    image: oldgrowtopia-mac-server
+    build:
+      context: ..
+      dockerfile: docker/server.Dockerfile
+    depends_on:
+      mariadb: {condition: service_healthy}
+    # The server log goes to a file the tests read, like PM2's log on Windows (SERVER_LOG).
+    # exec keeps main.out as PID 1 for its cooperative shutdown.
+    entrypoint: ["sh", "-c", "exec sh ./entrypoint.sh >> /logs/game-server-out.log 2>&1"]
+    volumes: ["../game-overrides:/srv/game-overrides:ro", "gamelogs:/logs"]
+    stop_grace_period: 40s
+
+  site:
+    <<: [*app, *hardened]
+    image: oldgrowtopia-mac-site
+    build:
+      context: ..
+      dockerfile: docker/site.Dockerfile
+      args:
+        NEXT_LOW_MEMORY_BUILD: "1"
+        SITE_URL: http://localhost:3111
+    depends_on:
+      mariadb: {condition: service_healthy}
+    volumes: ["sitedata:/data", "../game-overrides:/app/game-overrides:ro"]
+    # No ports here: Docker ignores them on an internal-only network; see gateway.
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/ping').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+  # Only this forwarder joins the publishable edge network; it gets no settings.
+  gateway:
+    image: node:24-bookworm-slim
+    restart: unless-stopped
+    depends_on:
+      site: {condition: service_healthy}
+    volumes: ["./mac-gateway.mjs:/gateway.mjs:ro"]
+    command: ["node", "/gateway.mjs"]
+    networks: [local, edge]
+    ports: ["127.0.0.1:3111:3000"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/ping').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  dev-game:
+    <<: *app
+    image: oldgrowtopia-mac-site
+    depends_on:
+      site: {condition: service_healthy}
+    volumes: ["sitedata:/data"]
+    entrypoint: []
+    command: ["npx", "tsx", "game/server.ts"]
+
+  tests:
+    <<: *app
+    image: oldgrowtopia-mac-site
+    restart: "no"
+    profiles: [test]
+    depends_on:
+      site: {condition: service_healthy}
+      server: {condition: service_started}
+      dev-game: {condition: service_started}
+    environment:
+      <<: *app-env
+      GAME_HOST: dev-game
+      # Inside the network localhost:3111 is not the site; same as scripts/test-vps.ts.
+      SITE_URL: http://site:3000
+      PUBLIC_SITE_URL: http://site:3000
+      SERVER_LOG: /logs/game-server-out.log
+    volumes: ["sitedata:/data", "gamelogs:/logs:ro", "./run-tests.sh:/app/docker/run-tests.sh:ro"]
+    entrypoint: ["sh", "docker/run-tests.sh"]
+
+volumes:
+  mariadb:
+  sitedata:
+  gamelogs:
+
+networks:
+  local:
+    internal: true
+  edge: {}

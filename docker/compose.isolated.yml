@@ -1,0 +1,26 @@
+# Isolated extra test stacks for parallel work (no host ports).
+#
+#   C="docker compose -p aux -f docker-compose.yml -f docker/compose.isolated.yml"
+#   $C build site && $C up -d --no-build site server dev-game
+#   $C --profile test run --rm --no-build tests
+#
+# A second stack: AUX=aux2 docker compose -p aux2 -f docker-compose.yml -f docker/compose.isolated.yml ...
+# The project name gives each stack its own containers, network and volumes
+# (MariaDB + site data); images are named after AUX. Nothing is published on
+# the host, so it never collides with the main stack (UDP 17091, HTTP 3111).
+services:
+  mariadb:
+    ports: !reset []
+  server:
+    image: ${AUX:-aux}-server
+    ports: !reset []
+    environment:
+      # Every test session connects from the tests container's one address
+      GAME_MAX_CONNECTIONS_PER_IP: "50"
+  site:
+    image: ${AUX:-aux}-site
+    ports: !reset []
+  dev-game:
+    image: ${AUX:-aux}-site
+  tests:
+    image: ${AUX:-aux}-site

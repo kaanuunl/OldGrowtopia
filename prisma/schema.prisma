@@ -1,0 +1,911 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  growId        String    @unique // as in the game: the login identity (display form)
+  growIdKey     String    @unique // lowercased form (case-insensitive login)
+  // The email is stored encrypted with AES-256-GCM; an HMAC fingerprint is kept for lookup
+  email         String?
+  emailKey      String?   @unique // blindIndex(email) - equality lookup
+  emailVerified Boolean   @default(false)
+  otpEnabled    Boolean   @default(false) // two-step login by email (optional)
+  /// Staff only: an e-mailed code at every GAME login (Settings > Game login code)
+  gameOtp       Boolean   @default(false)
+  password      String
+  sessionVersion Int       @default(0)
+  role          String    @default("PLAYER") // PLAYER | ADMIN | DEVELOPER
+  locale        String    @default("en") // en | tr | id - remembered with the account
+  /// User interface preferences (JSON).
+  ///
+  /// Like the language, these are written to the ACCOUNT, not a cookie: a unit
+  /// chosen on the phone should apply on the computer too. The format is
+  /// defined in `src/lib/prefs.ts`.
+  prefs         String    @default("{}")
+  /// The user agreement (/terms) this account accepted, and when (src/lib/terms.ts).
+  termsVersion    String?
+  termsAcceptedAt DateTime?
+  plan          String    @default("SPROUT") // SPROUT | VIP | LEGEND
+  planUntil     DateTime?
+
+  oldTokens  Int @default(0) // whole premium tokens (1 OT = 1 EUR)
+  tokenCents Int @default(0) // 0..99 hundredths; ledger normalizes all fractional balances
+  /// Fractional OldToken (0.25 pieces) - the daily campaign gives 0.25 OT.
+  /// When 4 pieces accumulate they are converted to 1 OldToken; balance = oldTokens + tokenQuarters / 4.
+  tokenQuarters Int @default(0)
+  /// Market wallet (WL). 0 on a new account: every new account used to start
+  /// with 100 WL - free WL was minted with second accounts and real items
+  /// were bought from the market. The balance now comes only from sales and OldToken exchange.
+  worldLocks Int @default(0)
+  /// The World Lock Bank (World Locks): what does not fit the backpack's 200 of each lock. Chance-game
+  /// winnings above the limit go here, bets take from it when the backpack is empty, and the player
+  /// moves locks between it and the backpack on the website or in the game (src/lib/lock-bank.ts).
+  lockBank   Int @default(0)
+
+  level Int @default(1)
+  xp    Int @default(0)
+  gems  Int @default(0) // in-game gem
+
+  // --- In-game state ---
+  /// The game side's numeric identity.
+  ///
+  /// The Growtopia protocol carries the lock owner, the heart monitor and world
+  /// ownership as a NUMBER; our primary key is a cuid string.
+  /// The next number is assigned at the first game login and never changes again.
+  gameId      Int?      @unique
+  /// Tiles where the player placed a heart monitor: {"WORLD": [tileIndex]}
+  heartMonitors String  @default("{}")
+
+  lastWorld   String? // the world they were last in
+  /// Recently visited worlds (JSON array, newest first)
+  recentWorlds String  @default("[]")
+  clothing    String    @default("{}") // {hair, shirt, pants, feet, face, hand, back}
+  inventory   String    @default("{}") // {items: [{id, amount}], size}
+  online      Boolean   @default(false) // is the ENet connection open
+  banned      Boolean   @default(false)
+  bannedUntil DateTime? // empty = permanent
+  banReason   String?
+  mutedUntil  DateTime? // cannot write in chat
+  createdAt   DateTime  @default(now())
+  lastSeen    DateTime  @default(now())
+
+  worlds    World[]
+  orders    Order[]
+  logs      ActivityLog[]
+  listings  Listing[]
+  proposals PriceProposal[]
+  votes     PriceVote[]
+  otps      EmailOtp[]
+  messages  ChatMessage[]
+
+  adminLogs   AdminLog[]       @relation("AdminActor")
+  targetLogs  AdminLog[]       @relation("AdminTarget")
+  tickets     SupportTicket[]
+  ticketPosts SupportMessage[]
+  questClaims QuestClaim[]
+
+  /// Crypto wallet address payments are sent to (entered by the user)
+  cryptoAddress String?
+  /// The coin and network of that address (src/lib/crypto-config.ts), remembered for the next withdrawal
+  cryptoCoin    String?
+  cryptoNetwork String?
+
+  /// The linked Discord account (the bot's /link with a code from Settings; src/lib/discord-link.ts).
+  /// Not @unique: adding a unique index makes `prisma db push` stop for a data-loss
+  /// confirmation at startup; linkDiscord() keeps one account per Discord id.
+  discordId       String?
+  discordTag      String?
+  discordLinkedAt DateTime?
+  discordCode     DiscordLinkCode?
+
+  cart           CartItem[]
+  topUps         TopUpRequest[]   @relation("TopUpOwner")
+  topUpDecision  TopUpRequest[]   @relation("TopUpDecider")
+  payouts        Payout[]         @relation("PayoutOwner")
+  payoutDecision Payout[]         @relation("PayoutDecider")
+  notifications  Notification[]
+
+  gameRounds  GameRound[]
+  gameSeed    GameSeed?
+  gameProfile GameProfile?
+
+  @@index([discordId])
+}
+
+/// Audit log of staff actions. Never deleted, only appended.
+model AdminLog {
+  id      String @id @default(cuid())
+  actorId String
+  actor   User   @relation("AdminActor", fields: [actorId], references: [id], onDelete: Cascade)
+
+  action     String // BAN | UNBAN | MUTE | UNMUTE | ROLE | PRICE | CHAT_DELETE | TICKET
+  targetId   String?
+  target     User?   @relation("AdminTarget", fields: [targetId], references: [id], onDelete: SetNull)
+  targetName String  @default("")
+  detail     String  @default("")
+
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([actorId])
+  @@index([action])
+}
+
+/// Live support ticket.
+model SupportTicket {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  subject  String
+  category String @default("GENERAL") // GENERAL | ACCOUNT | PAYMENT | BUG | REPORT
+  status   String @default("OPEN") // OPEN | ANSWERED | CLOSED
+  priority String @default("NORMAL") // LOW | NORMAL | HIGH
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  messages SupportMessage[]
+
+  /// Opened from the Discord #support forum: the post's thread (the bot mirrors replies both ways; src/lib/discord-support.ts)
+  discordThreadId String?
+  /// Who opened it on Discord (an unlinked member's ticket belongs to the "discord" system account)
+  discordUserId   String?
+  discordTag      String?
+
+  @@index([status])
+  @@index([userId])
+  @@index([discordThreadId])
+}
+
+model SupportMessage {
+  id       String        @id @default(cuid())
+  ticketId String
+  ticket   SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  userId   String
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  text      String
+  fromStaff Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  /// The Discord message it is (written on Discord) or was posted as (a website reply the bot delivered); null = not on Discord yet
+  discordMessageId String?
+
+  @@index([ticketId])
+}
+
+/// The GrowID of a deleted member: it stays taken, nobody can register it and pass as them (src/lib/growid-guard.ts)
+model DeletedGrowId {
+  growIdKey String   @id
+  growId    String
+  deletedAt DateTime @default(now())
+}
+
+/// A website-deleted support ticket whose Discord post the bot still has to delete (src/lib/discord-support.ts)
+model DiscordThreadDeletion {
+  threadId  String   @id
+  createdAt DateTime @default(now())
+}
+
+/// A sign-up waiting for its e-mail code: the account is created only when the
+/// code mailed to the address is entered (e-mail verification is required to
+/// register). The GrowID is held while it waits (15 minutes).
+model PendingSignup {
+  id        String   @id @default(cuid())
+  growId    String
+  growIdKey String   @unique
+  password  String // bcrypt hash of the chosen password
+  email     String // encrypted
+  emailKey  String
+  locale    String   @default("en")
+  codeHash  String
+  attempts  Int      @default(0)
+  sends     Int      @default(1)
+  sentAt    DateTime @default(now())
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([emailKey])
+}
+
+/// The code that links a Discord account: made in Settings, typed into the
+/// bot's /link within 10 minutes. One per user; a new one replaces the old.
+model DiscordLinkCode {
+  code      String   @id
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+/// One-time code by email. Not mandatory; it comes into play if the user turns it on.
+model EmailOtp {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  codeHash String // the code is not stored as plain text
+  purpose  String // VERIFY | LOGIN | DISABLE | RESET | GAME (a staff game login)
+  email    String
+
+  expiresAt  DateTime
+  consumedAt DateTime?
+  attempts   Int       @default(0)
+  createdAt  DateTime  @default(now())
+
+  @@index([userId, purpose])
+}
+
+/// Global chat. The system language is English, messages are stored as they are.
+model ChatMessage {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  text   String
+  locale String @default("en") // the sender's language at that moment
+
+  deleted   Boolean  @default(false)
+  deletedBy String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model World {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  ownerId   String?
+  owner     User?    @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  locked    Boolean  @default(false)
+  /// User ids the owner gave build permission to (JSON array)
+  accessList String  @default("[]")
+  public    Boolean  @default(true)
+  weather   String   @default("SUNNY")
+  note      String   @default("")
+  visits    Int      @default(0)
+  createdAt DateTime @default(now())
+
+  // --- Game side ---
+  width     Int      @default(100)
+  height    Int      @default(54)
+  /// Block data: {fg, bg} for each tile - stored as gzipped JSON
+  tiles     Bytes?
+  /// Seed used when the world was generated (so the same world can be regenerated)
+  seed      Int      @default(0)
+  /// Items dropped on the ground: {"uid": n, "items": [...]} (JSON)
+  dropped   String   @default("{\"uid\":0,\"items\":[]}")
+  /// Item id of the weather block (41 = default)
+  weatherId Int      @default(41)
+  /// Tile index of the world lock; empty in a world with no lock
+  worldLockIndex Int?
+  lastVisit DateTime @default(now())
+
+  @@index([ownerId])
+}
+
+model Item {
+  id          Int    @id @default(autoincrement())
+  slug        String @unique
+  name        String
+  category    String
+  rarity      Int    @default(0) // Growtopia rarity value (0 = none)
+  image       String @default("") // /items/<slug>.png ; fallback badge if empty
+  color       String @default("#2a3a4d") // fallback badge colour
+  glyph       String @default("") // fallback badge letter/mark
+  description String @default("")
+
+  priceWl     Int      @default(1) // current market value (World Lock)
+  change24h   Float    @default(0)
+  supply      Int      @default(0)
+  updatedAt   DateTime @default(now())
+  priceSource String   @default("SEED") // SEED | VOTE | ADMIN
+  estimated   Boolean  @default(false) // is the price an estimate or verified
+  tracked     Boolean  @default(false) // has a real sprite + full price history
+
+  // game data from items.dat
+  itemId      Int?   @unique // the real item id in the game
+  textureFile String @default("") // example: tiles_page1.rttex
+  textureX    Int    @default(0)
+  textureY    Int    @default(0)
+
+  /// Staff edited or added it on OldPricer: the catalogue seed no longer overwrites its name, picture,
+  /// category, rarity or description, and never deletes it (lib/item-admin-actions.ts).
+  staffEdited Boolean @default(false)
+
+  history   PricePoint[]
+  listings  Listing[]
+  proposals PriceProposal[]
+
+  @@index([category])
+  @@index([priceWl])
+  @@index([tracked])
+  @@index([name])
+}
+
+/// Community price proposal. If unanimity is reached the price updates automatically.
+model PriceProposal {
+  id     String @id @default(cuid())
+  itemId Int
+  item   Item   @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  priceWl  Int
+  oldPrice Int
+  note     String @default("")
+  status   String @default("OPEN") // OPEN | APPLIED | REJECTED
+
+  resolvedAt   DateTime?
+  resolvedBy   String? // the staff member's GrowID if ADMIN
+  resolvedNote String    @default("")
+
+  createdAt DateTime    @default(now())
+  votes     PriceVote[]
+
+  @@index([itemId, status])
+  @@index([userId])
+}
+
+model PriceVote {
+  id         String        @id @default(cuid())
+  proposalId String
+  proposal   PriceProposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  approve    Boolean
+  createdAt  DateTime      @default(now())
+
+  @@unique([proposalId, userId])
+  @@index([proposalId])
+}
+
+model PricePoint {
+  id     Int      @id @default(autoincrement())
+  itemId Int
+  item   Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  day    Int // 0 = today
+  price  Int
+  date   DateTime
+
+  @@index([itemId, day])
+}
+
+model Listing {
+  id        String   @id @default(cuid())
+  itemId    Int
+  item      Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  sellerId  String
+  seller    User     @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  amount    Int
+  unitPrice Int // WL
+  /// ESCROW: the item is waiting to be taken from the seller's backpack (when they enter the game)
+  /// OPEN: the item is in escrow, on sale | SOLD | CANCELLED
+  /// FAILED: the item could not be put into escrow (not in the backpack or cannot be traded)
+  status    String   @default("ESCROW")
+  /// Reference of the escrow row in the game (grant_queue.ref)
+  escrowRef String?
+  createdAt DateTime @default(now())
+
+  @@index([itemId])
+  @@index([sellerId])
+  @@index([status])
+}
+
+/// Outbox for deliveries to the game.
+///
+/// The site is in SQLite, the game in MariaDB: a write to both databases at
+/// the same time is not possible. If a payment is confirmed in SQLite and the
+/// write to the game database fails, the buyer would have paid but not received
+/// the item. So the delivery is written here in the SAME transaction AS THE
+/// PAYMENT, and then passed on to the game (`src/lib/market.ts`); a row that
+/// cannot be passed on is not lost, it is retried.
+/// `ref` matches the row in the game; the same delivery is not written twice.
+/// A World Lock Bank move from the game (MariaDB `wl_bank_moves`), settled exactly once (src/lib/wl-bank.ts).
+model WlBankMove {
+  id        String   @id @default(cuid())
+  moveId    Int      @unique
+  growId    String
+  amount    Int
+  result    String // DONE | REFUSED
+  createdAt DateTime @default(now())
+}
+
+model Delivery {
+  id        String    @id @default(cuid())
+  growId    String
+  itemId    Int       @default(0)
+  itemCount Int       @default(0)
+  gems      Int       @default(0)
+  reason    String    @default("")
+  ref       String    @unique
+  createdAt DateTime  @default(now())
+  sentAt    DateTime?
+  // Currency purchases: refund a game-rejected grant once, to the original payer.
+  refundUserId String?
+  refundTokenCents Int @default(0)
+  settledAt DateTime?
+
+  @@index([sentAt])
+}
+
+model Order {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  kind      String // TOKENS | PLAN
+  label     String
+  tokens    Int    @default(0) // OldToken credited to / spent from the account
+  amountEur Int    @default(0) // EUR equivalent captured when the order was placed
+  status    String @default("PAID")
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model ActivityLog {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      String   @default("INFO")
+  message   String
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model ServerStat {
+  id      Int      @id @default(autoincrement())
+  day     Int
+  players Int
+  worlds  Int
+  date    DateTime
+}
+
+/// Heartbeat of the game server.
+///
+/// The game server is a separate process; the site cannot otherwise know
+/// whether it is up. The server updates this single row at regular intervals,
+/// and the site looks at the freshness of the beat. If the beat is stale the
+/// server is down - the status page measures this instead of making it up.
+model GameHeartbeat {
+  id      Int      @id @default(1)
+  beatAt  DateTime
+  players Int      @default(0)
+  worlds  Int      @default(0)
+  /// false if the server shut down cleanly; if it crashes this is noticed from the beat going stale
+  running Boolean  @default(true)
+}
+
+/// Cart line.
+///
+/// Carries two kinds: an OldToken pack and a market listing. The cart is tied
+/// to the user's account and is independent of the device - a line added on
+/// the phone also shows on the computer.
+model CartItem {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// TOKENS | LISTING
+  kind String
+
+  /// Pack id for TOKENS
+  packId String?
+  /// Listing id for LISTING
+  listingId String?
+
+  /// How many (partial purchase for listings, the number of packs for a pack)
+  amount Int @default(1)
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+/// OldToken top-up request.
+///
+/// The balance does NOT increase when the request is created. It is loaded
+/// only when the founder (DEVELOPER) approves. Before, anyone could add
+/// unlimited tokens to themselves; this flow closes that hole.
+model TopUpRequest {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation("TopUpOwner", fields: [userId], references: [id], onDelete: Cascade)
+
+  /// Total tokens requested (bonus included)
+  tokens Int
+  /// The amount it corresponds to - for the record
+  amountEur Float @default(0)
+  /// Summary of the cart: which packs
+  summary String @default("")
+  /// The user's note
+  note String @default("")
+  /// Payment image (screenshot / receipt photo).
+  ///
+  /// An image is requested instead of a text reference: the founder verifies the
+  /// payment with their own eyes, while a hand-typed transaction id could be mistyped
+  /// and also proved nothing.
+  receipt     Bytes?
+  /// MIME type of the image (image/png, image/jpeg, image/webp)
+  receiptMime String @default("")
+  /// Name of the uploaded file - so the founder can recognise it in the list
+  receiptName String @default("")
+  receiptSha256 String @default("")
+  /// Snapshot of the configured destination shown when this request was filed.
+  paymentAddress String @default("")
+  paymentNetwork String @default("")
+
+  /// PENDING | APPROVED | REJECTED
+  status String @default("PENDING")
+
+  decidedById String?
+  decidedBy   User?     @relation("TopUpDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  decidedAt   DateTime?
+  /// Rejection reason or approval note
+  reason String @default("")
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([status])
+  @@index([receiptSha256])
+}
+
+/// Durable outbox for site-side suspicious and critical events. The game
+/// database may be offline when the site records an event; the staff pages
+/// forward these rows idempotently once MariaDB is reachable.
+model SecurityOutbox {
+  id        String   @id @default(cuid())
+  kind      String
+  critical  Boolean  @default(false)
+  /// Proven tampering (a request the real UI can never produce). Only these
+  /// count toward the automatic ban; forwarded as security_events.high_confidence.
+  highConfidence Boolean @default(false)
+  /// Site account the event is attributed to ("" = none, e.g. per-IP signals).
+  userId    String   @default("")
+  growId    String   @default("")
+  actor     String   @default("")
+  detail    String   @default("")
+  createdAt DateTime @default(now())
+  sentAt    DateTime?
+
+  @@index([sentAt, createdAt])
+  @@index([userId, highConfidence, createdAt])
+  @@index([userId, kind, createdAt])
+}
+
+/// Durable site -> game moderation writes (ban / unban of `peer`).
+///
+/// The site ban is written to SQLite first; the game copy may fail while
+/// MariaDB is down. Rows are applied strictly in id order (one claimant at a
+/// time) and retried until MariaDB accepts them, so an outage can neither drop
+/// a ban nor let an older ban overwrite a newer unban.
+model ModerationOutbox {
+  id          Int       @id @default(autoincrement())
+  userId      String
+  /// BAN (staff) | AUTO_BAN (never touches game staff rows) | UNBAN
+  action      String
+  /// BAN / AUTO_BAN: end of the ban; null = permanent.
+  until       DateTime?
+  reason      String    @default("")
+  attempts    Int       @default(0)
+  lockedUntil DateTime?
+  createdAt   DateTime  @default(now())
+  sentAt      DateTime?
+
+  @@index([sentAt, id])
+}
+
+/// Notification shown to the user.
+///
+/// The site and the game use the same table: something that happens in the
+/// game can reach the site, and something that happens on the site can reach
+/// the game, as a notification.
+model Notification {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// TOPUP | TRADE | MODERATION | SYSTEM | GAME
+  kind  String @default("SYSTEM")
+  title String
+  body  String @default("")
+  /// Address to go to on click (may be empty)
+  href String @default("")
+  /// Dictionary key (`notify.<key>Title` / `notify.<key>Body`).
+  ///
+  /// If set, the notification is shown in the READER's language; `title`/`body`
+  /// are only a fallback (old records, a deleted key). The text used to be written
+  /// in Turkish, so it appeared in Turkish in every language.
+  key  String @default("")
+  /// Variables of the key - a JSON object (example {"n":5,"item":"Dirt"}).
+  vars String @default("{}")
+
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, read])
+}
+
+/// OldToken withdrawal request.
+///
+/// The user wants to withdraw the OldToken in their balance as euros to a
+/// crypto wallet. The deduction is subtracted and the remaining amount is paid.
+///
+/// IMPORTANT: the system is NOT CONNECTED to a crypto network. The founder
+/// marks by hand that the payment was made; the record here is the history of that decision.
+model Payout {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation("PayoutOwner", fields: [userId], references: [id], onDelete: Cascade)
+
+  /// Number of OldToken withdrawn
+  tokens Int
+  /// Deduction rate (percent) - the value at request time is stored
+  feePercent Int
+  /// Amount to be paid after the deduction
+  netEur Float
+  /// Wallet address the payment is sent to
+  address String
+  /// Coin and network the player chose (src/lib/crypto-config.ts); "" on older requests
+  coin    String @default("")
+  network String @default("")
+
+  /// PENDING | PAID | REJECTED
+  status String @default("PENDING")
+
+  decidedById String?
+  decidedBy   User?     @relation("PayoutDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  decidedAt   DateTime?
+  /// Payment reference (transaction id) or rejection reason
+  reference String @default("")
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([status])
+}
+
+/// Key-value settings.
+///
+/// One OldToken quest reward (/panel/quests). The unique key stops a period
+/// from paying twice: "once" for one-time quests, the last counted day of a
+/// login streak, or a block of membership months.
+model QuestClaim {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questId   String
+  period    String
+  /// Reward in quarter OldToken (1 = 0.25 OT)
+  quarters  Int
+  createdAt DateTime @default(now())
+
+  @@unique([userId, questId, period])
+  @@index([userId])
+}
+
+/// One market sale: a buyer took some or all of a listing (seller-side record).
+model MarketSale {
+  id        String   @id @default(cuid())
+  listingId String
+  sellerId  String
+  buyerId   String
+  itemId    Int
+  amount    Int
+  priceWl   Int
+  createdAt DateTime @default(now())
+
+  @@index([sellerId])
+}
+
+/// OldToken sent from one account to another (Old++ to Old++ friends, staff to anyone).
+model TokenTransfer {
+  id        String   @id @default(cuid())
+  fromId    String
+  toId      String
+  amount    Int
+  createdAt DateTime @default(now())
+
+  @@index([fromId, createdAt])
+  @@index([toId])
+}
+
+/// LEGACY (campaign removed 2026-10-04): the daily 0.25 OldToken rewards that
+/// were paid. Kept so `prisma db push` never drops paid history.
+model DailyReward {
+  id        String   @id @default(cuid())
+  userId    String
+  day       String // YYYY-MM-DD (UTC)
+  source    String // SITE | GAME
+  quarters  Int      @default(1) // 1 = 0.25 OT
+  createdAt DateTime @default(now())
+
+  @@unique([userId, day])
+  @@index([day])
+}
+
+/// For values the founder can change from the panel (like the crypto address
+/// payments are received at, store prices, quest rewards). With an environment
+/// variable the server would have to be restarted on every change.
+model AppSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
+/// Page views counted with the visitor's analytics consent (src/app/api/pv).
+model PageView {
+  day   String // YYYY-MM-DD, UTC
+  path  String // query removed, numeric/long segments folded to ":id"
+  views Int    @default(0)
+
+  @@id([day, path])
+}
+
+/// One row per consenting visitor per day: an HMAC of the ogt_vid cookie, never the cookie itself.
+model VisitorDay {
+  day     String
+  visitor String
+
+  @@id([day, visitor])
+}
+
+/// Cookie-banner choices, without IP or account (counts for the founder's Visits page).
+model ConsentLog {
+  id     Int      @id @default(autoincrement())
+  choice String // all | necessary
+  at     DateTime @default(now())
+
+  @@index([at])
+}
+
+/// A Discord kick asked for on the website (a staff kick of a linked account); the bot carries it out and marks it done (discord-bot/bot.mjs)
+model DiscordKick {
+  id        Int       @id @default(autoincrement())
+  discordId String
+  growId    String
+  reason    String    @default("")
+  createdAt DateTime  @default(now())
+  doneAt    DateTime?
+
+  @@index([doneAt])
+}
+
+/// One round of the chance games on /panel/games (src/lib/games-*.ts).
+/// Played with the website World Lock balance ONLY: never OldToken, and winnings never turn into OldToken or euros.
+model GameRound {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// ROULETTE | CASE | WHEEL | CRASH | DICE | PLINKO | COINFLIP | LIMBO | REME | KENO | MINES | TOWERS
+  game   String
+  /// World Locks staked
+  bet    Int
+  /// World Locks paid back (0 = lost)
+  payout Int
+  /// roulette colour, case id, wheel risk, dice "OVER:5000", crash/limbo target x100, plinko "16:HIGH", keno picks, mines count, tower level
+  choice String @default("")
+  /// roulette slot / case prize index / wheel segment / dice number / crash point x100 / plinko slot / coin side / reme spins / keno hits / safe picks
+  result Int
+  /// DONE, or ACTIVE while a Mines/Towers round waits for the next pick or the cash out
+  status String @default("DONE")
+  /// Mines/Towers: the picks so far and the board (JSON, server side only: the board is never sent before the round ends)
+  state  String @default("")
+  /// The provably fair inputs: HMAC-SHA256(serverSeed, "clientSeed:nonce"); the seed is shown once rotated
+  serverSeedHash String
+  clientSeed     String
+  nonce          Int
+  /// Shared Crash: the round (CrashRound.seq) this bet flies in; one bet per player and round (checked in the bet's transaction)
+  crashRound     Int?
+  createdAt      DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([userId, status])
+  @@index([createdAt])
+  @@index([crashRound])
+}
+
+/// ONE LOCK WALLET outbox (src/lib/lock-sync.ts): a change of the website World Lock balance, sent to the
+/// game's `lock_sync` so the backpack follows. `merge:<userId>` is the one-time merge of the old balance.
+model LockDelta {
+  id        String    @id @default(cuid())
+  growId    String
+  delta     Int
+  ref       String    @unique
+  sentAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([sentAt])
+}
+
+/// A backpack lock change the game reported (`lock_moves`), added to the website balance exactly once.
+model LockMoveApplied {
+  moveId    Int      @id
+  growId    String
+  delta     Int
+  createdAt DateTime @default(now())
+}
+
+/// A chance-game stake taken from the backpack before the round (src/lib/lock-sync.ts escrowStake).
+/// OPEN until the round uses it (USED, same transaction) or the locks go back (RETURNED) / nothing was
+/// taken (VOID). The job settles OPEN rows a crash or a lost answer left behind.
+model LockEscrow {
+  ref       String   @id
+  growId    String
+  amount    Int
+  state     String   @default("OPEN")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([state, createdAt])
+}
+
+/// The active provably fair seed pair of a player (one row; rotating reveals the old server seed).
+model GameSeed {
+  userId         String   @id
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  serverSeed     String
+  serverSeedHash String
+  clientSeed     String
+  nonce          Int      @default(0)
+  /// The seed pair before the last rotation, revealed for checking old rounds
+  previousServerSeed     String @default("")
+  previousServerSeedHash String @default("")
+  previousClientSeed     String @default("")
+  createdAt      DateTime @default(now())
+}
+
+/// Responsible play settings of a player for the chance games.
+model GameProfile {
+  userId       String    @id
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// When the player confirmed being 18 or older (null = not confirmed, no play)
+  adultAt      DateTime?
+  /// Net loss limit over the last 24 hours, in World Locks
+  dailyLossLimit Int     @default(50000)
+  /// The daily loss limit counts only while switched on; off for everyone at first (owner's rule, 2026-11-22)
+  lossLimitOn    Boolean   @default(false)
+  /// Losses before this moment no longer count towards the limit (limits reset by the owner)
+  lossResetAt    DateTime?
+  /// A raised limit waits 24 hours (a lowered one applies at once)
+  pendingLimit   Int?
+  pendingLimitAt DateTime?
+  /// Self-exclusion: no play until then (cannot be lifted early)
+  blockedUntil DateTime?
+  updatedAt    DateTime  @updatedAt
+}
+
+/// OldDice shared Crash (src/lib/games-play.ts): one round for everyone. Betting until
+/// `bettingEndsAt`, then the rocket flies on the server's clock until `crashAt` (the point).
+/// Provably fair: `seedHash` = sha256(seed) is shown during the round, `seed` after it;
+/// the point is crashPoint(HMAC-SHA256(seed, "oldgrowtopia-crash:0")), capped at 1,000x.
+model CrashRound {
+  seq           Int      @id
+  seedHash      String
+  seed          String
+  point         Int
+  bettingEndsAt DateTime
+  crashAt       DateTime
+  settled       Boolean  @default(false)
+  createdAt     DateTime @default(now())
+}
+
+/// A picture staff uploaded for an item on OldPricer, served at /api/item-image/<itemId>?v=<version>
+/// (Item.image points there). PNG, GIF, WebP or JPEG; never SVG.
+model ItemImage {
+  itemId    Int      @id
+  mime      String
+  data      Bytes
+  updatedAt DateTime @updatedAt
+}
