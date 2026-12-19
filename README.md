@@ -335,6 +335,7 @@ There are focused suites too, such as `test:security`, `test:economy`, `test:mar
 
 ### License
 
+Everything in this repository except `server/` is released under the [MIT License](LICENSE).
 The C++ server in `server/` keeps its upstream Apache License 2.0 ([`server/LICENSE`](server/LICENSE)).
-Growtopia and its assets belong to their respective owners. This repository is shared for the
-community, for learning and for fun.
+Growtopia and its assets belong to their respective owners and are not covered by either license.
+This repository is shared for the community, for learning and for fun.
